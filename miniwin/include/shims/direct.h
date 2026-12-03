@@ -14,7 +14,7 @@ extern "C"
 	char* _getcwd(char* buffer, int maxlen);
 
 	// MSVC CRT string helper used by the save system.
-	char* itoa(int value, char* str, int radix);
+	char* _itoa(int value, char* str, int radix);
 
 #ifdef __cplusplus
 }

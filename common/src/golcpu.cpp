@@ -19,16 +19,16 @@
 #endif
 
 // GLOBAL: GOLDP 0x10065ed8
-LegoBool32 g_cpuidDetected;
+LegoBool32 g_cpuidDetected = FALSE;
 
 // GLOBAL: GOLDP 0x10065edc
-LegoS32 g_maxCPUID;
+LegoS32 g_maxCPUID = 0;
 
 // GLOBAL: GOLDP 0x10065ee0
-LegoBool32 g_cpuSupportsMMX;
+LegoBool32 g_cpuSupportsMMX = FALSE;
 
 // GLOBAL: GOLDP 0x10065ee4
-LegoChar g_cpuManufacturer[16];
+LegoChar g_cpuManufacturer[16] = {0};
 
 // FUNCTION: GOLDP 0x10032c30
 void DetectCPU()

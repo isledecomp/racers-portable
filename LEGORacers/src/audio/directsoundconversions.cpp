@@ -6,13 +6,13 @@
 #include <dsound.h>
 
 // GLOBAL: LEGORACERS 0x004afb28
-LegoFloat g_directSoundVolumeScale = -3000.0f;
+extern const LegoFloat g_directSoundVolumeScale = -3000.0f;
 
 // GLOBAL: LEGORACERS 0x004afb2c
-LegoFloat g_minAudibleSoundVolume = 0.005f;
+extern const LegoFloat g_minAudibleSoundVolume = 0.005f;
 
 // GLOBAL: LEGORACERS 0x004afb30
-LegoFloat g_directSoundPanScale = 2500.0f;
+extern const LegoFloat g_directSoundPanScale = 2500.0f;
 
 // FUNCTION: LEGORACERS 0x00419650
 LegoS32 ConvertVolumeToDirectSound(LegoFloat p_volume)
@@ -42,8 +42,18 @@ LegoS32 ConvertPanToDirectSound(LegoFloat p_pan)
 	return (LegoS32) scaledPan;
 }
 
-// FUNCTION: LEGORACERS 0x004196c0
+// FUNCTION: LEGORACERS 0x004196c0 FOLDED
 GolListLink* GolListLink::InsertBefore(GolListLink* p_link)
+{
+	m_prev = p_link->m_prev;
+	m_next = p_link;
+	p_link->m_prev->m_next = this;
+	p_link->m_prev = this;
+	return p_link;
+}
+
+// FUNCTION: LEGORACERS 0x004196c0 FOLDED
+GolListLink* GolListLink::InsertAtEnd(GolListLink* p_link)
 {
 	m_prev = p_link->m_prev;
 	m_next = p_link;

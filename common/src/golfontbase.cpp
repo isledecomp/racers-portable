@@ -13,9 +13,8 @@
 #include "surface/gold3dtexture.h"
 #include "surface/golrendertarget.h"
 
-extern GolPalettedTexture g_palettedTexture;
-extern GolTgaFile g_textureTgaFile;
-extern GolBmpFile g_textureBmpFile;
+extern GolTgaFile g_tgaFile;
+extern GolBmpFile g_bmpFile;
 
 #include <math.h>
 #include <stdio.h>
@@ -24,9 +23,25 @@ extern GolBmpFile g_textureBmpFile;
 
 DECOMP_SIZE_ASSERT(GolFontBase, 0x40)
 
+// GLOBAL: GOLDP 0x10063c50
+// GLOBAL: LEGORACERS 0x004c28e0
+GolPalettedTexture g_palettedTexture;
+
+// FUNCTION: GOLDP 0x10004f80
+// FUNCTION: LEGORACERS 0x00408b90
+void GolPalettedTexture::LoadFromImgFile(GolRenderDevice& p_renderer, GolImgFile* p_source)
+{
+	GolTexture::LoadFromImgFile(p_renderer, p_source);
+}
+
+// The characters of a font image, in order. Not referenced by either binary.
+// GLOBAL: GOLDP 0x1005cc98
+// GLOBAL: LEGORACERS 0x004be1e8
+const LegoChar* g_fontCharacterSet = "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]_~";
+
 // GLOBAL: GOLDP 0x10063bd0
 // GLOBAL: LEGORACERS 0x004c2860
-static LegoU8 g_glyphIndexBuffer[0x80];
+static LegoU8 g_glyphIndices[0x80];
 
 // GLOBAL: GOLDP 0x10063c9c
 GolTexture* g_fontSourceImage;
@@ -104,9 +119,9 @@ void GolFontBase::Load(const LegoChar* p_name, GolD3DRenderDevice* p_renderer)
 {
 	GolSurfaceFormat textureFormat;
 
-	GolImgFile* imageFile = &g_textureTgaFile;
+	GolImgFile* imageFile = &g_tgaFile;
 	if (!(m_flags & c_flagTgaSource)) {
-		imageFile = &g_textureBmpFile;
+		imageFile = &g_bmpFile;
 	}
 
 	imageFile->Open(p_name);
@@ -540,7 +555,6 @@ void GolFontBase::MeasureString(
 {
 	*p_height = 0;
 	*p_width = 0;
-
 	LegoU8 lineBreak = TRUE;
 
 	if (p_string == NULL) {
@@ -557,7 +571,8 @@ void GolFontBase::MeasureString(
 	}
 
 	p_wrapWidth = static_cast<LegoS32>(::floor(static_cast<LegoFloat>(p_wrapWidth) / p_scaleX));
-	p_lineSpacing += m_fontHeight;
+	LegoS32 fontHeight = m_fontHeight;
+	p_lineSpacing += fontHeight;
 	p_lineSpacing = static_cast<LegoS32>(::ceil(static_cast<LegoFloat>(p_lineSpacing) * p_scaleY));
 	*p_height += p_lineSpacing;
 
@@ -616,17 +631,14 @@ void GolFontBase::MeasureString(
 				while (lineWidth > static_cast<LegoU32>(p_wrapWidth) && i > breakIndex) {
 					i--;
 					LegoU16 textChar = *p_string->FromCursor(i);
-					LegoU32 charWidth;
 
 					if (textChar == ' ') {
-						charWidth = m_charSpacing + m_spaceWidth;
+						lineWidth -= m_charSpacing + m_spaceWidth;
 					}
 					else {
 						LegoU32 glyphIndex = FindGlyphIndex(textChar);
-						charWidth = m_glyphs[glyphIndex].m_width + m_charSpacing;
+						lineWidth -= m_glyphs[glyphIndex].m_width + m_charSpacing;
 					}
-
-					lineWidth -= charWidth;
 				}
 			}
 			else {
@@ -690,6 +702,7 @@ void GolFontBase::DrawString(
 		if (length) {
 			LegoU32 i = 0;
 			while (i < length) {
+				LegoU32 lineWidth = 0;
 				if (!lineBreak) {
 					while (*p_string->FromCursor(i) == ' ') {
 						i++;
@@ -699,10 +712,8 @@ void GolFontBase::DrawString(
 				lineBreak = FALSE;
 				LegoU32 lineStart = i;
 				LegoU32 breakIndex = i;
-				LegoU32 lineWidth = 0;
 				LegoU32 wordWidth = 0;
 				LegoU32 lastIndex = i - 1;
-
 				while (lineWidth <= static_cast<LegoU32>(p_wrapWidth)) {
 					if (i >= length) {
 						break;
@@ -744,18 +755,14 @@ void GolFontBase::DrawString(
 						while (lineWidth > static_cast<LegoU32>(p_wrapWidth) && i > breakIndex) {
 							i--;
 							LegoU16 textChar = *p_string->FromCursor(i);
-							LegoU32 charWidth;
 
 							if (textChar == ' ') {
-								charWidth = font->m_spaceWidth;
+								lineWidth -= font->m_charSpacing + font->m_spaceWidth;
 							}
 							else {
 								LegoU32 glyphIndex = font->FindGlyphIndex(textChar);
-								charWidth = font->m_glyphs[glyphIndex].m_width;
+								lineWidth -= font->m_glyphs[glyphIndex].m_width + font->m_charSpacing;
 							}
-
-							charWidth += font->m_charSpacing;
-							lineWidth -= charWidth;
 						}
 					}
 					else {
@@ -771,12 +778,12 @@ void GolFontBase::DrawString(
 
 				while (lineStart < i) {
 					LegoU32 count = i - lineStart;
-					if (count > sizeOfArray(g_glyphIndexBuffer)) {
-						count = sizeOfArray(g_glyphIndexBuffer);
+					if (count > sizeOfArray(g_glyphIndices)) {
+						count = sizeOfArray(g_glyphIndices);
 					}
 
 					for (LegoU32 j = 0; j < count; j++) {
-						g_glyphIndexBuffer[j] = static_cast<LegoU8>(FindGlyphIndex(*p_string->FromCursor(lineStart)));
+						g_glyphIndices[j] = static_cast<LegoU8>(FindGlyphIndex(*p_string->FromCursor(lineStart)));
 						lineStart++;
 					}
 
@@ -857,7 +864,7 @@ void GolFontBase::DrawString(
 		for (; *cursor;) {
 			LegoU32 count = 0;
 
-			for (; *cursor && count < sizeOfArray(g_glyphIndexBuffer); count++, cursor++) {
+			for (; *cursor && count < sizeOfArray(g_glyphIndices); count++, cursor++) {
 				LegoS16 textChar = *cursor;
 				LegoS32 low = 0;
 				LegoS32 high = font->m_glyphCount - 1;
@@ -883,7 +890,7 @@ void GolFontBase::DrawString(
 					mid = 0;
 				}
 
-				g_glyphIndexBuffer[count] = static_cast<LegoU8>(mid);
+				g_glyphIndices[count] = static_cast<LegoU8>(mid);
 			}
 
 			p_x = font->DrawGlyphRun(count, p_renderer, p_x, p_y, p_scaleX, p_scaleY, p_rect, p_centered);
@@ -915,8 +922,8 @@ void GolFontBase::DrawString(
 
 		while (length > 0) {
 			LegoU32 count;
-			if (length > sizeOfArray(g_glyphIndexBuffer)) {
-				count = sizeOfArray(g_glyphIndexBuffer);
+			if (length > sizeOfArray(g_glyphIndices)) {
+				count = sizeOfArray(g_glyphIndices);
 				length -= count;
 			}
 			else {
@@ -950,7 +957,7 @@ void GolFontBase::DrawString(
 					mid = 0;
 				}
 
-				g_glyphIndexBuffer[i] = static_cast<LegoU8>(mid);
+				g_glyphIndices[i] = static_cast<LegoU8>(mid);
 			}
 
 			p_x = font->DrawGlyphRun(count, p_renderer, p_x, p_y, p_scaleX, p_scaleY, p_rect, p_centered);
@@ -1042,7 +1049,7 @@ LegoS32 GolFontBase::DrawGlyphRun(
 		result = p_x;
 
 		for (LegoU32 i = 0; i < p_count; i++) {
-			LegoU32 glyphIndex = g_glyphIndexBuffer[i];
+			LegoU32 glyphIndex = g_glyphIndices[i];
 			Rect destRect;
 			Rect sourceRect;
 			destRect.m_left = result;

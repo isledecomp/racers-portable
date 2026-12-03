@@ -398,22 +398,25 @@ void GolAnimatedEntity::TransitionToPart(
 	}
 
 	p_partIndex &= 0xffff;
-	LegoBool32 updateQueued = p_updateQueued;
-	m_queuedMsPerFrame = GetModelPart()->GetPartData()[p_partIndex].GetMsPerFrame();
+	LegoU32 offset = p_partIndex * sizeof(CmbModelPartData);
 	CmbModelPart* modelPart = GetModelPart();
+	m_queuedMsPerFrame =
+		(*reinterpret_cast<const CmbModelPartData*>(reinterpret_cast<const LegoU8*>(modelPart->GetPartData()) + offset))
+			.GetMsPerFrame();
 	m_transitionProgress = 0.0f;
-	LegoBool32 updateCurrent = p_updateCurrent;
-	m_advanceCurrent = updateCurrent;
 	m_queuedPartTimeMs = p_time;
-	m_advanceQueued = updateQueued;
 	m_transitionRate = 1.0f / static_cast<LegoFloat>(p_transitionTime);
-	if (!updateCurrent) {
+	m_advanceCurrent = p_updateCurrent;
+	m_advanceQueued = p_updateQueued;
+	if (!p_updateCurrent) {
 		m_currentPartVelocity.m_x = 0.0f;
 		m_currentPartVelocity.m_y = 0.0f;
 		m_currentPartVelocity.m_z = 0.0f;
 	}
 
-	m_queuedPartVelocity = modelPart->GetPartData()[p_partIndex].GetVelocity();
+	m_queuedPartVelocity =
+		(*reinterpret_cast<const CmbModelPartData*>(reinterpret_cast<const LegoU8*>(modelPart->GetPartData()) + offset))
+			.GetVelocity();
 }
 
 // FUNCTION: GOLDP 0x10023b10
@@ -523,10 +526,6 @@ void GolAnimatedEntity::Update(LegoS32 p_elapsed)
 					}
 
 					m_partTimeMs = wrappedTime;
-#ifndef BUILDING_GOL
-					GolModelEntity::Update(p_elapsed);
-					return;
-#endif
 				}
 				else {
 					if (m_flags & c_flagRestartQueuedPart) {
@@ -664,7 +663,7 @@ LegoBool32 GolAnimatedEntity::SamplePartPosition(
 {
 	LegoFloat timeScale = m_msPerFrame;
 	LegoFloat frame = static_cast<LegoFloat>(p_frame);
-	LegoFloat time = timeScale * frame;
+	LegoFloat time = GOL_MUL(timeScale, frame);
 	CmbModelPart* modelPart = m_modelParts[p_modelIndex];
 	CmbModelPartTrackData& animationData = modelPart->GetAnimationData();
 	CmbModelPartData* partData = modelPart->GetPartData();
@@ -672,9 +671,8 @@ LegoBool32 GolAnimatedEntity::SamplePartPosition(
 	LegoU32 trackIndex = part.GetTrackIndex();
 	trackIndex += p_trackOffset;
 	const CmbModelPartTrack& track = modelPart->GetTrack(trackIndex);
-	LegoS32 frameCount = part.GetFrameCount();
 
-	return animationData.InterpolatePosition(p_dest, track, time, frameCount);
+	return animationData.InterpolatePosition(p_dest, track, time, part.GetFrameCountWide());
 }
 
 // FUNCTION: LEGORACERS 0x0040e420
@@ -688,7 +686,7 @@ LegoBool32 GolAnimatedEntity::SamplePartRotation(
 {
 	LegoFloat timeScale = m_msPerFrame;
 	LegoFloat frame = static_cast<LegoFloat>(p_frame);
-	LegoFloat time = timeScale * frame;
+	LegoFloat time = GOL_MUL(timeScale, frame);
 	CmbModelPart* modelPart = m_modelParts[p_modelIndex];
 	CmbModelPartTrackData& animationData = modelPart->GetAnimationData();
 	CmbModelPartData* partData = modelPart->GetPartData();
@@ -696,9 +694,8 @@ LegoBool32 GolAnimatedEntity::SamplePartRotation(
 	LegoU32 trackIndex = part.GetTrackIndex();
 	trackIndex += p_trackOffset;
 	const CmbModelPartTrack& track = modelPart->GetTrack(trackIndex);
-	LegoS32 frameCount = part.GetFrameCount();
 
-	return animationData.InterpolateRotation(p_dest, track, time, frameCount);
+	return animationData.InterpolateRotation(p_dest, track, time, part.GetFrameCountWide());
 }
 
 // FUNCTION: GOLDP 0x100241a0

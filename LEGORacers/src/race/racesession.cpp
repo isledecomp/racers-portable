@@ -29,6 +29,7 @@
 #include "material/golimagedefinitionlist.h"
 #include "race/circuitstandings.h"
 #include "race/hazards/hazardcontext.h"
+#include "race/raceconstants.h"
 #include "race/timeracemanager.h"
 #include "render/gold3drenderdevice.h"
 #include "surface/golrendertarget.h"
@@ -46,29 +47,55 @@ extern LegoU32 g_randomTableIndex;
 
 DECOMP_SIZE_ASSERT(RaceSession, 0x3368)
 
-// GLOBAL: LEGORACERS 0x004b08c0
-extern const LegoFloat g_unk0x004b08c0 = 1.75f;
 DECOMP_SIZE_ASSERT(InputEventSink, 0x04)
 DECOMP_SIZE_ASSERT(RaceSession::RabTxtParser, 0x1fc)
 DECOMP_SIZE_ASSERT(RacerContext, 0x40)
 
+// GLOBAL: LEGORACERS 0x004b0798
+const LegoChar g_englishName[] = "english";
+
+// GLOBAL: LEGORACERS 0x004b07a0
+const LegoChar g_spanishName[] = "spanish";
+
+// GLOBAL: LEGORACERS 0x004b07a8
+const LegoChar g_frenchName[] = "french";
+
+// GLOBAL: LEGORACERS 0x004b07b0
+const LegoChar g_germanName[] = "german";
+
+// GLOBAL: LEGORACERS 0x004b07b8
+const LegoChar g_italianName[] = "italian";
+
+// GLOBAL: LEGORACERS 0x004b07c0
+const LegoChar g_danishName[] = "danish";
+
+// GLOBAL: LEGORACERS 0x004b07c8
+const LegoChar g_swedishName[] = "swedish";
+
+// GLOBAL: LEGORACERS 0x004b07d0
+const LegoChar g_norwegiName[] = "norwegi";
+
+// GLOBAL: LEGORACERS 0x004b07d8
+const LegoChar g_dutchName[] = "dutch";
+
+// GLOBAL: LEGORACERS 0x004b07e0
+const LegoChar g_finnishName[] = "finnish";
+
 // GLOBAL: LEGORACERS 0x004b07ec
-LegoFloat g_defaultMusicVolume = 1.2f;
+extern const LegoFloat g_defaultMusicVolume = 1.2f;
 
 // GLOBAL: LEGORACERS 0x004b07f0
 extern const LegoFloat g_mirroredRaceStateRouteScale = 0.05f;
 
-// GLOBAL: LEGORACERS 0x004b08bc
-extern const LegoFloat g_splitScreenFovDelta = 25.0f;
-
-// GLOBAL: LEGORACERS 0x004bee30
-const LegoChar* g_sideWinderForceFeedName = "Microsoft SideWinder Force Feed";
+// Nothing references this table.
+// GLOBAL: LEGORACERS 0x004bee54
+LegoS32 g_unusedSessionLimits[4] = {0x40, 0x20, 5, 5};
 
 // GLOBAL: LEGORACERS 0x004bee64
-const LegoFloat g_viewportRects[4] = {0.5f, 0.01f, 0.49f, 0.49f};
+LegoFloat g_viewportRects[4] = {0.5f, 0.01f, 0.49f, 0.49f};
 
 // GLOBAL: LEGORACERS 0x004bee74
-const LegoU16 g_pauseMenuStringIds[16] =
+LegoU16 g_pauseMenuStringIds[16] =
 	{0x0e, 0x0f, 0x11, 0x14, 0x0e, 0x10, 0x11, 0x00, 0x12, 0x13, 0x15, 0x16, 0x17, 0x18, 0x2c, 0x00};
 
 // FUNCTION: LEGORACERS 0x004316e0
@@ -667,34 +694,34 @@ void RaceSession::LoadStringsAndFonts()
 
 	switch (m_context->m_languageIndex) {
 	case 0:
-		strcat(commonDataPath, "english");
+		strcat(commonDataPath, g_englishName);
 		break;
 	case 1:
-		strcat(commonDataPath, "spanish");
+		strcat(commonDataPath, g_spanishName);
 		break;
 	case 2:
-		strcat(commonDataPath, "french");
+		strcat(commonDataPath, g_frenchName);
 		break;
 	case 3:
-		strcat(commonDataPath, "german");
+		strcat(commonDataPath, g_germanName);
 		break;
 	case 4:
-		strcat(commonDataPath, "italian");
+		strcat(commonDataPath, g_italianName);
 		break;
 	case 5:
-		strcat(commonDataPath, "danish");
+		strcat(commonDataPath, g_danishName);
 		break;
 	case 6:
-		strcat(commonDataPath, "swedish");
+		strcat(commonDataPath, g_swedishName);
 		break;
 	case 7:
-		strcat(commonDataPath, "norwegi");
+		strcat(commonDataPath, g_norwegiName);
 		break;
 	case 8:
-		strcat(commonDataPath, "dutch");
+		strcat(commonDataPath, g_dutchName);
 		break;
 	case 10:
-		strcat(commonDataPath, "finnish");
+		strcat(commonDataPath, g_finnishName);
 		break;
 	}
 
@@ -857,6 +884,12 @@ void RaceSession::LoadRouteRecords(LegoBool32 p_mirror)
 
 	for (i = 0; i < static_cast<LegoU32>(m_context->m_racerCount); i++) {
 		if (m_context->m_playerSetupSlots[i].m_slotState == 2 || m_demoMode) {
+			LegoU32 frontCount = 0;
+			LegoU32 middleCount = 0;
+			LegoU32 sideCount = 0;
+			LegoU32* count = NULL;
+			middleCount = 0;
+			frontCount = 0;
 			fileName[0] = 'r';
 			fileName[1] = static_cast<LegoChar>(i + '0');
 			fileName[2] = '_';
@@ -866,11 +899,6 @@ void RaceSession::LoadRouteRecords(LegoBool32 p_mirror)
 			fileName[8] = 'r';
 			fileName[9] = m_context->m_useBinaryFiles ? 'b' : 'f';
 			fileName[10] = '\0';
-
-			LegoU32 frontCount = 0;
-			LegoU32 middleCount = 0;
-			LegoU32 sideCount = 0;
-			LegoU32* count;
 
 			for (type = 0; type < 3; type++) {
 				switch (type) {
@@ -886,15 +914,12 @@ void RaceSession::LoadRouteRecords(LegoBool32 p_mirror)
 					fileName[3] = 's';
 					count = &sideCount;
 					break;
-				default:
-					count = NULL;
-					break;
 				}
 
 				fileName[5] = '0';
 				while (GolStream::FindFile(fileName) == GolStream::e_ioSuccess && *count < 10) {
 					(*count)++;
-					fileName[5] = static_cast<LegoChar>(*count + '0');
+					fileName[5] = '0' + static_cast<LegoChar>(*count);
 				}
 			}
 
@@ -931,7 +956,12 @@ void RaceSession::LoadRouteRecords(LegoBool32 p_mirror)
 
 	if (!loaded) {
 		::strcpy(fileName, "r1_f_0");
-		::strcat(fileName, m_context->m_useBinaryFiles ? ".rrb" : ".rrf");
+		if (m_context->m_useBinaryFiles) {
+			::strcat(fileName, ".rrb");
+		}
+		else {
+			::strcat(fileName, ".rrf");
+		}
 
 		if (GolStream::FindFile(fileName) == GolStream::e_ioSuccess) {
 			m_routeRecords[0].Load(fileName, m_context->m_useBinaryFiles, p_mirror);
@@ -971,6 +1001,7 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 	}
 
 	RacePowerupManager::Params powerupParams;
+	SurfaceTable* surfaceTableP = &m_surfaceTable;
 	RaceReset::Params resetParams;
 	RaceEventTable::Params params;
 	HazardContext dispatcherContext;
@@ -997,7 +1028,8 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 
 	DrawLoadProgress(0.51f);
 
-	m_decalManager.Initialize(m_renderer, m_golExport, m_trackCollidable, 4);
+	RaceDecalManager* decal = &m_decalManager;
+	decal->Initialize(m_renderer, m_golExport, m_trackCollidable, 4);
 	LoadRouteRecords(p_mirror);
 
 	DrawLoadProgress(0.54f);
@@ -1006,47 +1038,44 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 
 	DrawLoadProgress(0.56f);
 
-	GolHashTable* hashTable = g_hashTable;
-	if (hashTable) {
-		hashTable->SetCurrentEntry(hashTable->AddString(m_context->m_commonDataDirectory));
+	LegoChar* commonDataDirectory = m_context->m_commonDataDirectory;
+	if (g_hashTable) {
+		g_hashTable->SetCurrentEntryFromString(commonDataDirectory);
 	}
 
-	racerContext.m_renderer = m_renderer;
 	racerContext.m_golExport = m_golExport;
+	racerContext.m_renderer = m_renderer;
 	racerContext.m_trackCollidable = m_trackCollidable;
 	racerContext.m_trackWorld = m_collisionWorld;
 	racerContext.m_triggerWorld = m_extraTriggerWorldEntity;
 	racerContext.m_soundSource = &m_soundSource;
 	racerContext.m_powerupManager = &m_powerupManager;
-	racerContext.m_particleAnimation = &m_particleAnimation;
 	racerContext.m_sharedParticleAnimation = &m_sharedParticleAnimation;
-	racerContext.m_decalManager = &m_decalManager;
+	racerContext.m_particleAnimation = &m_particleAnimation;
+	racerContext.m_decalManager = decal;
 	racerContext.m_eventTable = &m_eventTable;
-	racerContext.m_surfaceTable = &m_surfaceTable;
-	racerContext.m_shadowsEnabled = TRUE;
+	racerContext.m_surfaceTable = surfaceTableP;
 	racerContext.m_checkpointGraph = &m_checkpointGraph;
 	racerContext.m_cheatFlags = m_context->m_cheatFlags;
+	racerContext.m_shadowsEnabled = TRUE;
 
-	racerParams.m_racerCount = m_context->m_racerCount;
-	racerParams.m_routeRecords = m_routeRecords;
 	racerParams.m_timeRaceManager = m_timeRaceManager;
+	racerParams.m_routeRecords = m_routeRecords;
+	racerParams.m_racerCount = m_context->m_racerCount;
 	racerParams.m_splitScreen = m_splitScreen;
 	racerParams.m_lapCount = m_lapCount;
 
 	LegoU32 racerIndex;
-	RaceRouteRecord* routeRecord = m_routeRecords;
 	for (racerIndex = 0; racerIndex < racerParams.m_racerCount; racerIndex++) {
-		LegoRacers::Context::PlayerSetupSlot* slot = &m_context->m_playerSetupSlots[racerIndex];
-		racerParams.m_slots[racerIndex] = slot;
+		racerParams.m_slots[racerIndex] = &m_context->m_playerSetupSlots[racerIndex];
 
-		if ((slot->m_slotState == 2 || m_demoMode) && routeRecord->m_pathPoints) {
-			racerParams.m_racerRoutes[racerIndex] = routeRecord;
+		if ((m_context->m_playerSetupSlots[racerIndex].m_slotState == 2 || m_demoMode) &&
+			m_routeRecords[racerIndex].m_pathPoints) {
+			racerParams.m_racerRoutes[racerIndex] = &m_routeRecords[racerIndex];
 		}
 		else {
 			racerParams.m_racerRoutes[racerIndex] = NULL;
 		}
-
-		routeRecord++;
 	}
 
 	for (racerIndex = racerParams.m_racerCount; racerIndex < sizeOfArray(racerParams.m_slots); racerIndex++) {
@@ -1061,34 +1090,33 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 
 	DrawLoadProgress(0.6f);
 
-	hashTable = g_hashTable;
+	GolHashTable* hashTable = g_hashTable;
 	LegoChar* gameDataDirectory = m_context->m_gameDataDirectory;
 	if (hashTable) {
 		hashTable->SetCurrentEntry(hashTable->AddString(gameDataDirectory));
 	}
 
+	LegoU32 playerIndex = 0;
 	for (racerIndex = 0; racerIndex < m_context->m_racerCount; racerIndex++) {
 		if (m_context->m_playerSetupSlots[racerIndex].m_slotState == 0) {
-			RaceCameraController* cameraController = &m_cameraControllers[racerIndex];
-			Racer* racer = &m_raceState.GetRacers()[racerIndex];
-			m_raceState.m_playerRacers[racerIndex] = racer;
+			m_raceState.m_playerRacers[playerIndex] = &m_raceState.GetRacers()[racerIndex];
 
-			cameraController->SetRacer(racer);
-			racer->InitializeSounds(cameraController, FALSE);
-			racer->SetCameraView(m_context->m_cameraViewIndex, m_splitScreen);
-			cameraController->Update(1.0f);
-			cameraController->SetMode(0);
-			cameraController->SnapPosition(&m_cameraStartPosition);
-			cameraController->SetOrientation(&m_cameraStartDirection, &m_cameraStartUp);
+			m_cameraControllers[playerIndex].SetRacer(m_raceState.m_playerRacers[playerIndex]);
+			m_raceState.m_playerRacers[playerIndex]->InitializeSounds(&m_cameraControllers[playerIndex], FALSE);
+			m_raceState.m_playerRacers[playerIndex]->SetCameraView(m_context->m_cameraViewIndex, m_splitScreen);
+			m_cameraControllers[playerIndex].Update(1.0f);
+			m_cameraControllers[playerIndex].SetMode(0);
+			m_cameraControllers[playerIndex].SnapPosition(&m_cameraStartPosition);
+			m_cameraControllers[playerIndex].SetOrientation(&m_cameraStartDirection, &m_cameraStartUp);
+			playerIndex++;
 		}
 
 		g_raceLapCount = m_lapCount;
 	}
 
 	if (m_demoMode) {
-		Racer* racer = m_raceState.GetRacers();
-		racer->SwitchToAiControl();
-		racer->m_flags |= Racer::c_flagDemoRacer;
+		m_raceState.GetRacers()->SwitchToAiControl();
+		m_raceState.GetRacers()->m_flags |= Racer::c_flagDemoRacer;
 	}
 
 	if (!m_splitScreen) {
@@ -1138,7 +1166,7 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 	dispatcherContext.m_trackCollidable = m_trackCollidable;
 	dispatcherContext.m_golExport = m_golExport;
 	dispatcherContext.m_renderer = m_renderer;
-	dispatcherContext.m_colliderTable = &m_surfaceTable;
+	dispatcherContext.m_colliderTable = surfaceTableP;
 	dispatcherContext.m_raceState = &m_raceState;
 	dispatcherContext.m_triggerWorld = &m_triggerWorld;
 	dispatcherContext.m_powerupManager = &m_powerupManager;
@@ -1149,7 +1177,7 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 	DrawLoadProgress(0.8f);
 
 	m_racerCollisionWorlds.Initialize(m_triggerDatabase, &m_raceState);
-	m_triggerWorld.Initialize(m_triggerDatabase, m_collisionWorldName, &m_eventTable, &m_surfaceTable);
+	m_triggerWorld.Initialize(m_triggerDatabase, m_collisionWorldName, &m_eventTable, surfaceTableP);
 	m_racerTriggers.Load(
 		&m_raceState,
 		&m_eventTable,
@@ -1206,16 +1234,22 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 		m_huds[1].SetLayout(RaceHud::c_layoutSplitBottom);
 	}
 	else {
-		m_huds[0].SetRacer(m_context->m_playerCount == 1 ? m_raceState.m_playerRacers[0] : m_raceState.GetRacers());
+		if (m_context->m_playerCount == 1) {
+			m_huds[0].SetRacer(m_raceState.m_playerRacers[0]);
+		}
+		else {
+			m_huds[0].SetRacer(m_raceState.GetRacers());
+		}
 		m_huds[0].ResetDisplay(-1);
 		m_huds[0].SetLayout(RaceHud::c_layoutFull);
 	}
 
 	DrawLoadProgress(0.9f);
 
+	gameDataDirectory = m_context->m_commonDataDirectory;
 	hashTable = g_hashTable;
 	if (hashTable) {
-		hashTable->SetCurrentEntry(hashTable->AddString(m_context->m_commonDataDirectory));
+		hashTable->SetCurrentEntry(hashTable->AddString(gameDataDirectory));
 	}
 
 	if (!m_demoMode) {
@@ -1233,8 +1267,8 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 	resetParams.m_triggers = &m_triggers;
 	resetParams.m_collisionWorlds = &m_racerCollisionWorlds;
 	resetParams.m_eventTable = &m_eventTable;
-	m_raceReset.Initialize(&resetParams);
 
+	m_raceReset.Initialize(&resetParams);
 	m_particleAnimation.Load(
 		10,
 		m_golExport,
@@ -1255,12 +1289,13 @@ void RaceSession::LoadRaceContent(LegoBool32 p_mirror)
 	powerupParams.m_soundSource = &m_soundSource;
 	powerupParams.m_cutsceneAnimation = &m_particleAnimation;
 	powerupParams.m_trailManager = &m_trailManager;
+	powerupParams.m_trackDatabase = m_powerupTrackDatabase;
 	powerupParams.m_racerTriggers = &m_racerTriggers;
 	powerupParams.m_animationList = &m_animationList;
-	powerupParams.m_trackDatabase = m_powerupTrackDatabase;
 	powerupParams.m_targetPoints = &m_targetPoints;
-	powerupParams.m_cameraFov = m_splitScreen ? m_context->m_cameraFov - g_splitScreenFovDelta : m_context->m_cameraFov;
 	powerupParams.m_cheatFlags = m_context->m_cheatFlags;
+	powerupParams.m_cameraFov = m_splitScreen ? m_context->m_cameraFov - 25.0f : m_context->m_cameraFov;
+
 	m_powerupManager.Initialize(&powerupParams);
 
 	m_powerupManager.LoadDatabases(m_powerupDatabaseName, m_turboDatabaseName, m_context->m_useBinaryFiles);
@@ -1364,7 +1399,7 @@ void RaceSession::CreateCameras()
 
 			if (m_splitScreen) {
 				camera->SetLens(
-					m_context->m_cameraFov - g_splitScreenFovDelta,
+					m_context->m_cameraFov - 25.0f,
 					m_context->m_cameraNearClip,
 					m_context->m_cameraFarClip,
 					2.6666667f
@@ -1499,17 +1534,16 @@ void RaceSession::InitializeInput()
 	// one local player (Versus split screen — touch could only drive player one).
 	MiniwinTouch_SetLocalPlayerCount(playerCount);
 
+	LegoU32 playerIndex = 0;
 	if (playerCount > 0) {
-		PlayerControls* controls = m_playerControls;
-		Racer** racer = m_raceState.m_playerRacers;
-		LegoU32 playerIndex = 0;
+		LegoU32 remaining = playerCount;
 
-		do {
+		for (; remaining; playerIndex++, remaining--) {
 			LegoBool32 bindingAcquired = FALSE;
 
 			if (!m_demoMode) {
-				controls->Initialize(*racer, inputEvents);
-				inputSink = &controls->m_input;
+				m_playerControls[playerIndex].Initialize(m_raceState.m_playerRacers[playerIndex], inputEvents);
+				inputSink = &m_playerControls[playerIndex].m_input;
 			}
 
 			if (m_context->m_inputBindings[playerIndex].m_deviceType == DIDEVTYPE_JOYSTICK &&
@@ -1517,12 +1551,15 @@ void RaceSession::InitializeInput()
 				JoystickDevice* joystick =
 					m_inputManager->FindJoystickByDeviceId(m_context->m_inputBindings[playerIndex].m_deviceId);
 				if (joystick &&
-					joystick->GetDeviceSubType() == m_context->m_inputBindings[playerIndex].m_deviceSubType) {
+					m_context->m_inputBindings[playerIndex].m_deviceSubType == joystick->GetDeviceSubType()) {
 					joystick->SetCallback(inputEvents);
 					bindingAcquired = TRUE;
 					joystick->Acquire();
 
-					if (!m_demoMode) {
+					if (m_demoMode) {
+						continue;
+					}
+					{
 						if (m_context->m_inputBindings[playerIndex].m_deviceSubType == 4) {
 							joystick->SetAxisButtonEventsEnabled(TRUE);
 						}
@@ -1598,10 +1635,9 @@ void RaceSession::InitializeInput()
 						else {
 							inputSink->SetBinding(joystick, event, 8);
 						}
-
-						inputSink->AcquireDevices();
 					}
 				}
+				inputSink->AcquireDevices();
 			}
 
 			if (!m_demoMode) {
@@ -1625,15 +1661,10 @@ void RaceSession::InitializeInput()
 				}
 
 				m_forceFeedback[playerIndex].Initialize(inputSink->m_devices[4]);
-				(*racer)->m_forceFeedback = &m_forceFeedback[playerIndex];
-				controls->DetectAnalogDevice();
+				m_raceState.m_playerRacers[playerIndex]->m_forceFeedback = &m_forceFeedback[playerIndex];
+				m_playerControls[playerIndex].DetectAnalogDevice();
 			}
-
-			racer++;
-			playerIndex++;
-			controls++;
-			playerCount--;
-		} while (playerCount);
+		}
 	}
 
 	m_inputManager->PollDevices(0);
@@ -1963,9 +1994,7 @@ void RaceSession::UpdateFinishedState()
 
 			if (racer->m_controlMode != Racer::c_controlAi) {
 				LegoU32 playerIndex = 0;
-				Racer** playerRacer = m_raceState.m_playerRacers;
-				while (*playerRacer != racer && playerIndex < m_context->m_playerCount) {
-					playerRacer++;
+				while (m_raceState.m_playerRacers[playerIndex] != racer && playerIndex < m_context->m_playerCount) {
 					playerIndex++;
 				}
 
@@ -2024,9 +2053,8 @@ void RaceSession::Update()
 {
 	LegoU32 elapsedMs = m_golApp->GetFrameDeltaMs();
 	if (m_context->m_cheatFlags & c_cheatFastForward) {
-		elapsedMs = static_cast<LegoU32>(
-			static_cast<LegoFloat>(static_cast<LegoS32>(m_golApp->GetFrameDeltaMs())) * g_unk0x004b08c0
-		);
+		elapsedMs =
+			static_cast<LegoU32>(static_cast<LegoFloat>(static_cast<LegoS32>(m_golApp->GetFrameDeltaMs())) * 1.75f);
 	}
 
 	if (!(m_pauseState && ProcessDialogs(elapsedMs))) {
@@ -2779,9 +2807,9 @@ void RaceSession::RestartRace()
 			if (m_splitScreen) {
 				GolCamera* currentCamera = m_cameras[playerIndex];
 				LegoU32 cameraFlags = currentCamera->m_flags | GolCamera::c_flagProjectionDirty;
-				currentCamera->m_fov = m_context->m_cameraFov - g_splitScreenFovDelta;
+				currentCamera->m_fov = m_context->m_cameraFov - 25.0f;
 				currentCamera->m_flags = cameraFlags;
-				fov = m_context->m_cameraFov - g_splitScreenFovDelta;
+				fov = m_context->m_cameraFov - 25.0f;
 			}
 			else {
 				GolCamera* currentCamera = m_cameras[playerIndex];

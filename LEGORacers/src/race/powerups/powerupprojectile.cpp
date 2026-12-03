@@ -2,14 +2,26 @@
 
 #include "decomp.h"
 #include "golconstants.h"
+#include "race/raceconstants.h"
 #include "race/triggerworld.h"
 
 #include <math.h>
 
 DECOMP_SIZE_ASSERT(PowerupProjectile, 0xa8)
 
-// GLOBAL: LEGORACERS 0x004b076c
-extern const LegoFloat g_projectileTargetHeightOffset = 5.0f;
+inline LegoFloat DotVectors(const GolVec3& p_left, const GolVec3& p_right)
+{
+	LegoFloat result = p_left.m_z;
+	LegoFloat z = p_right.m_z;
+	result *= z;
+	LegoFloat y = p_left.m_y;
+	LegoFloat rightY = p_right.m_y;
+	y *= rightY;
+	result += y;
+	result += p_left.m_x * p_right.m_x;
+
+	return result;
+}
 
 // GLOBAL: LEGORACERS 0x004b0774
 extern const LegoFloat g_projectileMinSpeed = 0.001f;
@@ -101,9 +113,9 @@ void PowerupProjectile::LaunchAtRacer(
 	}
 
 	GolVec3* startPosition = &m_startPosition;
+	targetRacer->m_visuals.m_carEntity->GetPosition(&m_targetPosition);
 	GolVec3* target = &m_targetPosition;
-	targetRacer->m_visuals.m_carEntity->GetPosition(target);
-	m_targetPosition.m_z += g_projectileTargetHeightOffset;
+	m_targetPosition.m_z += g_targetHeightOffset;
 
 	GolVec3 scaledVelocity;
 	GolVec3 targetVelocity = targetRacer->m_physics.m_velocity;
@@ -121,10 +133,15 @@ void PowerupProjectile::LaunchAtRacer(
 		inverseDistance = 1.0f / distance;
 	}
 
-	delta.m_x *= inverseDistance;
+	LegoFloat dx = delta.m_x * inverseDistance;
+	delta.m_x = dx;
+	LegoFloat dy = delta.m_y;
+	dy *= inverseDistance;
+	delta.m_y = dy;
 	racerDirection = p_racer->m_physics.m_velocityDirection;
-	delta.m_y *= inverseDistance;
-	LegoFloat dot = racerDirection.m_z * 0.0f + racerDirection.m_y * delta.m_y + racerDirection.m_x * delta.m_x;
+	static const LegoFloat g_launchZeroZ = 0.0f;
+	delta.m_z = g_launchZeroZ;
+	LegoFloat dot = DotVectors(racerDirection, delta);
 	if (dot < 0.0f) {
 		dot = -dot;
 	}
@@ -140,21 +157,27 @@ void PowerupProjectile::LaunchAtRacer(
 	durationMs *= 1000.0f;
 	m_flightTimeMs = static_cast<LegoS32>(durationMs);
 	if (p_predictiveLead) {
-		delta = *target;
+		GolVec3 predictedTarget;
+		predictedTarget = *target;
 		scaledVelocity.m_x = targetVelocity.m_x * durationMs;
-		scaledVelocity.m_y = targetVelocity.m_y * durationMs;
-		scaledVelocity.m_z = ((targetVelocity.m_z * durationMs));
-		delta += scaledVelocity;
+		scaledVelocity.m_y = GOL_MUL(targetVelocity.m_y, durationMs);
+		LegoFloat scaledVelocityZ = targetVelocity.m_z;
+		scaledVelocityZ *= durationMs;
+		scaledVelocity.m_z = scaledVelocityZ;
+		predictedTarget += scaledVelocity;
 		racerDirection = p_racer->m_physics.m_facingDirection;
 		GolVec3 predictedDelta;
-		predictedDelta.m_x = delta.m_x - startPosition->m_x;
-		predictedDelta.m_y = delta.m_y - startPosition->m_y;
-		predictedDelta.m_z = delta.m_z - startPosition->m_z;
-		LegoFloat predictedDot = racerDirection.m_z * predictedDelta.m_z;
-		predictedDot += ((racerDirection.m_y * predictedDelta.m_y));
-		predictedDot += racerDirection.m_x * predictedDelta.m_x;
+		predictedDelta.m_x = predictedTarget.m_x - startPosition->m_x;
+		predictedDelta.m_y = predictedTarget.m_y - startPosition->m_y;
+		predictedDelta.m_z = predictedTarget.m_z - startPosition->m_z;
+		double tz = racerDirection.m_z;
+		double ty = racerDirection.m_y;
+		LegoFloat tx = racerDirection.m_x;
+		LegoFloat predictedDot = tz * predictedDelta.m_z;
+		predictedDot += ty * predictedDelta.m_y;
+		predictedDot += tx * predictedDelta.m_x;
 		if (predictedDot < 0.0f) {
-			*target = delta;
+			*target = predictedTarget;
 		}
 	}
 	else {
@@ -208,7 +231,8 @@ void PowerupProjectile::LaunchAtPoint(
 	GolVec3 delta;
 	delta.m_x = target->m_x - startPosition->m_x;
 	delta.m_y = m_targetPosition.m_y - m_startPosition.m_y;
-	delta.m_z = 0.0f;
+	static const LegoFloat g_pointLaunchZeroZ = 0.0f;
+	delta.m_z = g_pointLaunchZeroZ;
 	LegoFloat deltaY = delta.m_y;
 	LegoFloat distance = static_cast<LegoFloat>(sqrt(deltaY * deltaY + delta.m_x * delta.m_x));
 	LegoFloat inverseDistance;
@@ -220,11 +244,14 @@ void PowerupProjectile::LaunchAtPoint(
 		inverseDistance = 1.0f / distance;
 	}
 
-	delta.m_x *= inverseDistance;
+	LegoFloat dx = delta.m_x * inverseDistance;
+	delta.m_x = dx;
+	LegoFloat dy = delta.m_y;
+	dy *= inverseDistance;
+	delta.m_y = dy;
 	Racer* racer = p_racer;
 	GolVec3 racerDirection = racer->m_physics.m_velocityDirection;
-	delta.m_y *= inverseDistance;
-	LegoFloat dot = racerDirection.m_z * delta.m_z + racerDirection.m_y * delta.m_y + racerDirection.m_x * delta.m_x;
+	LegoFloat dot = DotVectors(racerDirection, delta);
 	if (dot > 0.0f) {
 		LegoFloat speedDelta = dot * racer->m_physics.m_speed;
 		speedDelta *= 1000.0f;
@@ -243,8 +270,17 @@ void PowerupProjectile::LaunchAtPoint(
 	scaledDelta.m_z *= durationSeconds;
 	target->m_x += scaledDelta.m_x;
 	target->m_y += scaledDelta.m_y;
-	target->m_z += scaledDelta.m_z;
-	*target += params->m_targetOffset;
+	LegoFloat& rz = target->m_z;
+	rz += scaledDelta.m_z;
+	LegoFloat offset = target->m_x;
+	offset += params->m_targetOffset.m_x;
+	target->m_x = offset;
+	offset = target->m_y;
+	offset += params->m_targetOffset.m_y;
+	target->m_y = offset;
+	offset = target->m_z;
+	offset += params->m_targetOffset.m_z;
+	target->m_z = offset;
 	ComputeTrajectory(durationSeconds);
 	RegisterCollisionEvent(params->m_eventQueue);
 }
@@ -299,7 +335,7 @@ void PowerupProjectile::Deflect(Racer* p_racer)
 	m_targetRacer = m_ownerRacer;
 	if (m_targetRacer) {
 		m_targetRacer->m_visuals.m_carEntity->GetPosition(&m_targetPosition);
-		m_targetPosition.m_z += g_projectileTargetHeightOffset;
+		m_targetPosition.m_z += g_targetHeightOffset;
 		velocity = m_targetRacer->m_physics.m_velocity;
 	}
 	else {

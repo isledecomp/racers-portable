@@ -199,9 +199,11 @@ void SpatialSoundInstance::UpdateSpatialFromNode(SoundNode* p_node)
 				direction.m_y = relativePosition.m_y;
 				direction.m_y *= inverseDistance;
 				direction.m_z = relativePosition.m_z;
-				direction.m_z *= inverseDistance;
-				LegoFloat velocity = DotVectors(relativeVelocity, direction);
-
+				double velocity = relativeVelocity.m_z;
+				velocity *= (direction.m_z *= inverseDistance);
+				double dotY = direction.m_y;
+				dotY *= relativeVelocity.m_y;
+				velocity = velocity + dotY + relativeVelocity.m_x * direction.m_x;
 				velocity = velocity > (p_node->m_maxVelocity) ? p_node->m_maxVelocity : velocity;
 
 				m_spatialFrequencyScale =

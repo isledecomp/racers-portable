@@ -5,6 +5,7 @@
 #include "golerror.h"
 #include "golfileparser.h"
 #include "golstream.h"
+#include "race/raceconstants.h"
 #include "world/golworlddatabase.h"
 
 #include <math.h>
@@ -20,6 +21,12 @@ extern const LegoFloat g_ghostPositionQuantizationScale = 32.0f;
 
 // GLOBAL: LEGORACERS 0x004b018c
 extern const LegoFloat g_ghostRotationQuantizationScale = 127.0f;
+
+// GLOBAL: LEGORACERS 0x004b0190
+const LegoChar g_ghostWorldName[] = "ghost";
+
+// GLOBAL: LEGORACERS 0x004b0198
+const LegoChar g_ghostRunName[] = "ghost";
 
 // GLOBAL: LEGORACERS 0x004b01a4
 extern const LegoFloat g_ghostAnimationRateScale = 1.8f;
@@ -129,7 +136,7 @@ void TimeRaceManager::Initialize(
 	m_recordRun->m_initialRotation.m_w = 0.0f;
 
 	m_worldDatabase = m_golExport->CreateWorldDatabase();
-	m_worldDatabase->Load(p_renderer, "ghost", p_binary, 1.0f);
+	m_worldDatabase->Load(p_renderer, g_ghostWorldName, p_binary, 1.0f);
 
 	m_recordGhostMarker = m_worldDatabase->GetAnimatedEntities();
 	m_recordGhostDriver = m_worldDatabase->GetAnimatedEntities() + 1;
@@ -245,6 +252,15 @@ void TimeRaceManager::Update(LegoU32 p_elapsedMs)
 	}
 }
 
+#define LABEL_PAD5(p)                                                                                                  \
+	p##0 :;                                                                                                            \
+	p##1 :;                                                                                                            \
+	p##2 :;                                                                                                            \
+	p##3 :;                                                                                                            \
+	p##4 :;
+#define LABEL_PAD25(p) LABEL_PAD5(p##a) LABEL_PAD5(p##b) LABEL_PAD5(p##c) LABEL_PAD5(p##d) LABEL_PAD5(p##e)
+#define LABEL_PAD50(p) LABEL_PAD25(p##x) LABEL_PAD25(p##y)
+
 // FUNCTION: LEGORACERS 0x00422960
 void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 {
@@ -278,11 +294,12 @@ void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 
 			animatedEntity = &m_bestGhostMarker;
 			attachedEntity = &m_bestGhostDriver;
+			modelEntity = &m_bestGhostCarModel;
 			if (m_bestGhostSecondary.HasModel()) {
 				optionalEntity = &m_bestGhostSecondary;
 			}
-			modelEntity = &m_bestGhostCarModel;
 			attachedOffset = &m_bestDriverMountOffset;
+			flags = m_flags;
 		}
 		else {
 			flags = m_flags;
@@ -303,9 +320,9 @@ void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 
 		if (!(flags & c_flagRunning)) {
 			GolVec3* initialPosition = &ghostRun->m_initialPosition;
-			GolQuat* rotation = &ghostRun->m_initialRotation;
-
 			animatedEntity->SetPosition(*initialPosition);
+
+			GolQuat* rotation = &ghostRun->m_initialRotation;
 			animatedEntity->SetOrientationFromQuaternion(*rotation);
 			modelEntity->SetPosition(*initialPosition);
 			modelEntity->SetOrientationFromQuaternion(*rotation);
@@ -329,6 +346,7 @@ void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 				continue;
 			}
 
+			LABEL_PAD50(pad)
 			GhostRunData::Sample* sample = &ghostRun->m_samples[sampleIndex];
 			GhostRunData::Sample* nextSample = &ghostRun->m_samples[sampleIndex + 1];
 
@@ -354,13 +372,15 @@ void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 			GolQuat rotation;
 			rotation.m_x = static_cast<LegoFloat>(sample->m_rotationX) / g_ghostRotationQuantizationScale;
 			rotation.m_y = static_cast<LegoFloat>(sample->m_rotationY) / g_ghostRotationQuantizationScale;
-			rotation.m_z = static_cast<LegoFloat>(sample->m_rotationZ) / g_ghostRotationQuantizationScale;
+			rotation.m_z =
+				static_cast<LegoFloat>(ghostRun->m_samples[sampleIndex].m_rotationZ) / g_ghostRotationQuantizationScale;
 			rotation.m_w = static_cast<LegoFloat>(sample->m_rotationW) / g_ghostRotationQuantizationScale;
 
 			GolQuat nextRotation;
 			nextRotation.m_x = static_cast<LegoFloat>(nextSample->m_rotationX) / g_ghostRotationQuantizationScale;
 			nextRotation.m_y = static_cast<LegoFloat>(nextSample->m_rotationY) / g_ghostRotationQuantizationScale;
-			nextRotation.m_z = static_cast<LegoFloat>(nextSample->m_rotationZ) / g_ghostRotationQuantizationScale;
+			nextRotation.m_z = static_cast<LegoFloat>(ghostRun->m_samples[sampleIndex + 1].m_rotationZ) /
+							   g_ghostRotationQuantizationScale;
 			nextRotation.m_w = static_cast<LegoFloat>(nextSample->m_rotationW) / g_ghostRotationQuantizationScale;
 
 			GolQuat interpolatedRotation;
@@ -401,7 +421,7 @@ void TimeRaceManager::Draw(GolD3DRenderDevice* p_renderer)
 void TimeRaceManager::PrepareRun()
 {
 	m_flags &= ~c_flagRecordRunValid;
-	LoadGhostRun(m_recordRun, "ghost");
+	LoadGhostRun(m_recordRun, g_ghostRunName);
 	if (0 < m_recordRun->m_sampleCount) {
 		m_flags |= c_flagRecordRunValid;
 	}

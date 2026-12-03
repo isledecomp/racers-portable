@@ -6,6 +6,7 @@
 #include "golhashtable.h"
 #include "golmaterial.h"
 #include "golmodelbase.h"
+#include "golname.h"
 #include "golstring.h"
 #include "mabmaterialanimation.h"
 #include "mabmaterialframe.h"
@@ -14,12 +15,50 @@
 #include "menu/menuscreencreateparams.h"
 #include "menu/menuscreenid.h"
 #include "model/carbuildmodel.h"
+#include "silhouettemasks.h"
 #include "world/golworlddatabase.h"
 
 #include <stdio.h>
 #include <string.h>
 
+// This object's copies of the silhouettemasks.h flags.
+// GLOBAL: LEGORACERS 0x004c1d54
+// g_silhouetteClearMask
+
+// GLOBAL: LEGORACERS 0x004c1d58
+// g_silhouetteFlattenMask
+
 DECOMP_SIZE_ASSERT(AwardCinematicScreen, 0x7b0)
+
+// GLOBAL: LEGORACERS 0x004b2c0c
+const GolName g_dfltName = "dflt";
+
+// GLOBAL: LEGORACERS 0x004b2c14
+const GolName g_angryName = "angry";
+
+// GLOBAL: LEGORACERS 0x004b2c1c
+const GolName g_blinkName = "blink";
+
+// GLOBAL: LEGORACERS 0x004b2c24
+const GolName g_happyName = "happy";
+
+// GLOBAL: LEGORACERS 0x004b2c2c
+const GolName g_sadName = "sad";
+
+// GLOBAL: LEGORACERS 0x004b2c34
+const GolName g_suprzName = "suprz";
+
+// GLOBAL: LEGORACERS 0x004b2c3c
+const GolName g_guy1Name = "guy1";
+
+// GLOBAL: LEGORACERS 0x004b2c44
+const GolName g_swapName = "swap";
+
+// GLOBAL: LEGORACERS 0x004b2c4c
+const GolName g_plegName = "pleg";
+
+// GLOBAL: LEGORACERS 0x004b2c54
+const GolName g_carbodyName = "carbody";
 
 // FUNCTION: LEGORACERS 0x00475c30
 AwardCinematicScreen::AwardCinematicScreen() : m_driverModel(NULL)
@@ -141,9 +180,9 @@ void AwardCinematicScreen::CreateWidgets()
 	LegoChar path[20];
 
 	GolAnimatedEntity* sourceDriverEntity = NULL;
+	GolAnimatedEntity* pLegEntity = NULL;
 	GolAnimatedEntity* swapEntity = NULL;
 	GolModelEntity* carBodyEntity = NULL;
-	GolAnimatedEntity* pLegEntity = NULL;
 	LegoBool32 carCreated = FALSE;
 	DriverCosmetics cosmetics;
 	LegoU32 i;
@@ -174,7 +213,8 @@ void AwardCinematicScreen::CreateWidgets()
 	}
 
 	CreateRegion(&m_sceneWidget, m_resourceMenuId);
-	m_sceneWidget.m_skippable = FALSE;
+	LegoBool32* skippable = &m_sceneWidget.m_skippable;
+	*skippable = FALSE;
 	CutsceneDefinition::Frame* frame = m_sceneWidget.m_frame;
 	definition = frame->GetDefinition();
 
@@ -190,22 +230,22 @@ void AwardCinematicScreen::CreateWidgets()
 	for (i = 0; i < definition->GetWorldDatabaseCount(); i++) {
 		GolWorldDatabase* worldDatabase = definition->GetWorldDatabase(i);
 		if (!sourceDriverEntity) {
-			sourceDriverEntity = worldDatabase->FindAnimatedEntity("guy1");
+			sourceDriverEntity = worldDatabase->FindAnimatedEntity(g_guy1Name);
 		}
 
 		if (!carBodyEntity) {
-			carBodyEntity = worldDatabase->FindModelEntity("carbody");
+			carBodyEntity = worldDatabase->FindModelEntity(g_carbodyName);
 			if (!carBodyEntity) {
-				carBodyEntity = worldDatabase->FindAnimatedEntity("carbody");
+				carBodyEntity = worldDatabase->FindAnimatedEntity(g_carbodyName);
 			}
 		}
 
 		if (!swapEntity) {
-			swapEntity = worldDatabase->FindAnimatedEntity("swap");
+			swapEntity = worldDatabase->FindAnimatedEntity(g_swapName);
 		}
 
 		if (!pLegEntity) {
-			pLegEntity = worldDatabase->FindAnimatedEntity("pleg");
+			pLegEntity = worldDatabase->FindAnimatedEntity(g_plegName);
 		}
 	}
 
@@ -237,6 +277,7 @@ void AwardCinematicScreen::CreateWidgets()
 
 		m_context->m_modelBuilder.SetExpressionMask(0xffff);
 		m_driverModel = m_context->m_modelBuilder.BuildDriverModel(&cosmetics, NULL, 0);
+		GolAnimatedEntity* driverEntity = &m_driverEntity;
 		m_driverEntity.SetModel(
 			m_driverModel,
 			sourceDriverEntity->GetSceneNode(0),
@@ -245,7 +286,8 @@ void AwardCinematicScreen::CreateWidgets()
 		);
 
 		if (carBodyEntity) {
-			if (!m_context->m_carBuildModel.IsInitialized()) {
+			MenuGameContext* context = m_context;
+			if (!context->m_carBuildModel.IsInitialized()) {
 				GolHashTable::Entry* currentEntry;
 				if (g_hashTable) {
 					currentEntry = g_hashTable->GetCurrentEntry();
@@ -269,15 +311,20 @@ void AwardCinematicScreen::CreateWidgets()
 		m_context->m_championDefinitions.ClearDefinitions();
 
 		if (swapEntity || pLegEntity) {
-			MaterialTable* driverMaterials = m_driverEntity.GetPrimaryMaterialTable();
-			if (!driverMaterials) {
-				driverMaterials = m_driverEntity.GetModel(0)->GetMaterialTable();
+			MaterialTable* driverMaterials;
+			if (driverEntity->GetPrimaryMaterialTable()) {
+				driverMaterials = driverEntity->GetPrimaryMaterialTable();
+			}
+			else {
+				driverMaterials = (MaterialTable*) driverEntity->GetModel(0);
+				driverMaterials = (MaterialTable*) ((LegoU8*) driverMaterials + 4);
 			}
 
 			if (swapEntity) {
 				MaterialTable* swapMaterials = swapEntity->GetPrimaryMaterialTable();
 				if (!swapMaterials) {
-					swapMaterials = swapEntity->GetModel(0)->GetMaterialTable();
+					swapMaterials = (MaterialTable*) swapEntity->GetModel(0);
+					swapMaterials = (MaterialTable*) ((LegoU8*) swapMaterials + 4);
 				}
 				swapMaterials->SetEntry(0, driverMaterials->GetEntry(1));
 			}
@@ -285,7 +332,8 @@ void AwardCinematicScreen::CreateWidgets()
 			if (pLegEntity) {
 				MaterialTable* pLegMaterials = pLegEntity->GetPrimaryMaterialTable();
 				if (!pLegMaterials) {
-					pLegMaterials = pLegEntity->GetModel(0)->GetMaterialTable();
+					pLegMaterials = (MaterialTable*) pLegEntity->GetModel(0);
+					pLegMaterials = (MaterialTable*) ((LegoU8*) pLegMaterials + 4);
 				}
 				pLegMaterials->SetEntry(0, driverMaterials->GetEntry(1));
 			}
@@ -299,37 +347,40 @@ void AwardCinematicScreen::CreateWidgets()
 
 				for (LegoU32 j = 0; j < model->GetAnimationCount(); j++) {
 					CutsceneDefinition::Frame::ModelEvent::Animation* animation = model->GetAnimation(j);
-					MabMaterialTrack* animationItem = animation->m_item;
 					MabMaterialFrame* animationItems = animation->m_materialAnimation->GetFrames();
-					LegoS32 firstFrame = animationItem->GetFirstFrame();
-					LegoS32 endFrame = firstFrame + animationItem->GetFrameCount();
 
-					for (LegoS32 frameIndex = firstFrame; frameIndex < endFrame; frameIndex++) {
+					for (LegoU16 frameIndex = animation->m_item->GetFirstFrame();
+						 frameIndex < animation->m_item->GetFirstFrame() + animation->m_item->GetFrameCount();
+						 frameIndex++) {
 						GolMaterial* material = animationItems[frameIndex].GetMaterial();
 						GolName expressionName;
 						::memcpy(expressionName, material->GetName(), sizeof(GolName));
-						LegoS32 expressionIndex = 0;
+						LegoS32 expressionIndex;
 
-						if (::strncmp(expressionName, "dflt", sizeof(GolName)) != 0) {
-							if (::strncmp(expressionName, "angry", sizeof(GolName)) == 0) {
-								expressionIndex = 1;
-							}
-							else if (::strncmp(expressionName, "blink", sizeof(GolName)) == 0) {
-								expressionIndex = 2;
-							}
-							else if (::strncmp(expressionName, "happy", sizeof(GolName)) == 0) {
-								expressionIndex = 3;
-							}
-							else if (::strncmp(expressionName, "sad", sizeof(GolName)) == 0) {
-								expressionIndex = 4;
-							}
-							else if (::strncmp(expressionName, "suprz", sizeof(GolName)) == 0) {
-								expressionIndex = 5;
-							}
+						if (::strncmp(expressionName, g_dfltName, sizeof(GolName)) == 0) {
+							expressionIndex = 0;
+						}
+						else if (::strncmp(expressionName, g_angryName, sizeof(GolName)) == 0) {
+							expressionIndex = 1;
+						}
+						else if (::strncmp(expressionName, g_blinkName, sizeof(GolName)) == 0) {
+							expressionIndex = 2;
+						}
+						else if (::strncmp(expressionName, g_happyName, sizeof(GolName)) == 0) {
+							expressionIndex = 3;
+						}
+						else if (::strncmp(expressionName, g_sadName, sizeof(GolName)) == 0) {
+							expressionIndex = 4;
+						}
+						else {
+							expressionIndex = ::strncmp(expressionName, g_suprzName, sizeof(GolName)) == 0 ? 5 : 0;
 						}
 
-						m_context->m_partCatalog
-							.BuildFaceExpressionName(cosmetics.m_faceIndex, expressionIndex, expressionName);
+						LegoU8* p = (LegoU8*) m_context;
+						p = *(LegoU8**) (p + 0x4b78);
+						p = *(LegoU8**) (p + 0x38);
+						((DriverPartCatalog*) p)
+							->BuildFaceExpressionName(cosmetics.m_faceIndex, expressionIndex, expressionName);
 						animationItems[frameIndex].SetMaterial(m_renderer->FindMaterialByName(expressionName));
 					}
 				}
@@ -338,11 +389,15 @@ void AwardCinematicScreen::CreateWidgets()
 				if (carCreated) {
 					model->SetEntity(&m_carGroup);
 				}
-			}
-			else if (entity == swapEntity || entity == pLegEntity) {
-				if (cosmetics.m_legIndex != 10) {
+				else {
 					model->SetEntity(NULL);
 				}
+			}
+			else if (
+				(entity == swapEntity && cosmetics.m_legIndex == 10) ||
+				(entity == pLegEntity && cosmetics.m_legIndex != 10)
+			) {
+				model->SetEntity(NULL);
 			}
 		}
 	}
@@ -355,9 +410,9 @@ void AwardCinematicScreen::CreateWidgets()
 		textName[1] = 'e';
 		textName[2] = 'x';
 		textName[3] = 't';
+		textName[6] = '\0';
 		textName[4] = 'C';
 		textName[5] = 'R';
-		textName[6] = '\0';
 
 		CutsceneTextVisual* textVisual = static_cast<CutsceneTextVisual*>(textVisuals->GetName(textName));
 		if (m_context->m_context->m_playerSetupSlots[1].m_driverName[0] != textName[4] ||
@@ -436,6 +491,7 @@ LegoBool32 AwardCinematicScreen::GrantAwards()
 		records = &m_context->m_saveSystem.GetSessionSave();
 		break;
 	case 2:
+		context = m_context->m_context;
 		records = &m_context->m_saveSystem.GetMemoryCardSaves()[context->m_playerRecordStates[0].m_saveIndex];
 		break;
 	default:
@@ -447,9 +503,7 @@ LegoBool32 AwardCinematicScreen::GrantAwards()
 	}
 
 	CircuitDefinitionList::CircuitDefinition* circuitDefinition =
-		static_cast<CircuitDefinitionList::CircuitDefinition*>(
-			m_context->m_circuitList.GetName(context->m_circuitName)
-		);
+		m_context->m_circuitList.FindCircuit(m_context->m_context->m_circuitName);
 	m_trophyAwarded = GrantTrophy(records, circuitDefinition);
 
 	if (m_resourceMenuId != c_menuChampAward1 && m_resourceMenuId != c_menuChampAward2) {
@@ -590,11 +644,13 @@ LegoBool32 AwardCinematicScreen::CreateWinnerCar(undefined4)
 	do {
 		if (m_resourceMenuId == c_menuWinCar && m_context->m_context->m_playerSetupSlots[1].m_driverName[0]) {
 			const LegoChar* driverName = m_context->m_context->m_playerSetupSlots[1].m_driverName;
+			DriverCosmeticTable* cosmetics = &m_context->m_cosmeticTable;
 			DriverCosmeticTable::Entry* driverEntry =
-				static_cast<DriverCosmeticTable::Entry*>(m_context->m_cosmeticTable.GetName(driverName));
+				static_cast<DriverCosmeticTable::Entry*>(cosmetics->GetName(driverName));
+			ChampionDefinitionList* championList = &m_context->m_championDefinitions;
 			ChampionDefinitionList::ChampionDefinition* championDefinition =
 				static_cast<ChampionDefinitionList::ChampionDefinition*>(
-					m_context->m_championDefinitions.GetName(driverEntry->m_championName)
+					championList->GetName(driverEntry->m_championName)
 				);
 
 			SaveGame* quickBuildSave = &m_context->m_saveSystem.GetQuickBuildSave();

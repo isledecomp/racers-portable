@@ -24,6 +24,21 @@ class RacerPhysics;
 
 struct CutsceneParticleRef;
 
+// GLOBAL: LEGORACERS 0x004b0ac0
+const LegoFloat g_hiddenModelDistance = -1.0f;
+
+// GLOBAL: LEGORACERS 0x004b0ac4
+const LegoChar g_tiresmkName[] = "tiresmk";
+
+// GLOBAL: LEGORACERS 0x004b0acc
+const LegoChar g_dustName[] = "dust";
+
+// GLOBAL: LEGORACERS 0x004b0ad4
+const LegoChar g_carsmkeName[] = "carsmke";
+
+// GLOBAL: LEGORACERS 0x004b0adc
+const LegoChar g_carlandName[] = "carland";
+
 // SIZE 0x3d0
 class CarVisuals {
 public:
@@ -143,7 +158,7 @@ public:
 	GolCollidableEntity* m_trackCollidable;       // 0x064
 	LegoFloat m_modelDistances[3];                // 0x068
 	GolName m_shadowTextureName;                  // 0x074
-	RaceDecalManager::Trail::Decal m_shadowDecal; // 0x07c
+	DecalGeometry m_shadowDecal;                  // 0x07c
 	LegoFloat m_shadowWidth;                      // 0x198
 	LegoFloat m_shadowLength;                     // 0x19c
 	LegoFloat m_frontSkidWidth;                   // 0x1a0

@@ -3,31 +3,28 @@
 #include "audio/soundgroupbinding.h"
 #include "audio/soundnode.h"
 #include "golhashtable.h"
+#include "golname.h"
 #include "golstream.h"
 #include "input/inputdevice.h"
 #include "menu/menugamecontext.h"
+#include "silhouettemasks.h"
 
 #include <string.h>
 
+// This object's copies of the silhouettemasks.h flags.
+// GLOBAL: LEGORACERS 0x004c1d0c
+// g_silhouetteClearMask
+
+// GLOBAL: LEGORACERS 0x004c1d10
+// g_silhouetteFlattenMask
+
 DECOMP_SIZE_ASSERT(CarBuildScreen, 0x3c34)
 
-// GLOBAL: LEGORACERS 0x004c1d12
-const LegoU16 g_carBuildTextIds[] = {0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 0};
+// GLOBAL: LEGORACERS 0x004c1d14
+LegoU16 g_carBuildTextIds[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 0};
 
-// GLOBAL: LEGORACERS 0x004c1d38
-const LegoChar g_carBuildHelpFontName[8] = {'f', 'o', 'n', 't', '_', 'h', 'l', 'p'};
-
-// GLOBAL: LEGORACERS 0x004c1d78
-const LegoS32 g_carBuildDragHorizontalOffsets[] = {-1, -1, 0,  1,  1,  1,  0,  -1, -1, -1, -1, 0,  1,  1,  1,  0,
-												   0,  -1, -1, -1, 0,  1,  1,  1,  1,  0,  -1, -1, -1, 0,  1,  1,
-												   1,  1,  0,  -1, -1, -1, 0,  1,  1,  1,  1,  0,  -1, -1, -1, 0,
-												   0,  1,  1,  1,  0,  -1, -1, -1, -1, 0,  1,  1,  1,  0,  -1, -1};
-
-// GLOBAL: LEGORACERS 0x004c1e78
-const LegoS32 g_carBuildDragVerticalOffsets[] = {0,  1,  1,  1,  0,  -1, -1, -1, -1, 0,  1,  1,  1,  0,  -1, -1,
-												 -1, -1, 0,  1,  1,  1,  0,  -1, -1, -1, -1, 0,  1,  1,  1,  0,
-												 0,  -1, -1, -1, 0,  1,  1,  1,  1,  0,  -1, -1, -1, 0,  1,  1,
-												 1,  1,  0,  -1, -1, -1, 0,  1,  1,  1,  1,  0,  -1, -1, -1, 0};
+extern LegoS32 g_carBuildDragHorizontalOffsets[];
+extern LegoS32 g_carBuildDragVerticalOffsets[];
 
 // FUNCTION: LEGORACERS 0x004736b0
 CarBuildScreen::CarBuildScreen()
@@ -294,15 +291,18 @@ LegoBool32 CarBuildScreen::HandleBuildKey(MenuWidget*, InputEventQueue::Event* p
 {
 	LegoU32 sound = 0;
 	LegoU32 keyCode = p_event->m_keyCode;
-	LegoBool32 result = (keyCode & InputDevice::c_sourceMask) == InputDevice::c_sourceKeyboard;
-	if (!result) {
+	if ((keyCode & InputDevice::c_sourceMask) != InputDevice::c_sourceKeyboard) {
 		return FALSE;
 	}
 
 	LegoS32 categoryIndex = m_partPlacement.GetViewSlot();
-	undefined4 nextMode = result;
+	undefined4 nextMode = 1;
+	LegoBool32 result = nextMode;
 	LegoBool32 moved;
 	SoundVector position;
+	LegoBool32 spatial = FALSE;
+	LegoU32 spatialSound;
+	LegoFloat volume;
 
 	switch (keyCode) {
 	case c_carBuildKeyboardLeft:
@@ -385,9 +385,7 @@ LegoBool32 CarBuildScreen::HandleBuildKey(MenuWidget*, InputEventQueue::Event* p
 	case c_carBuildKeyboardX:
 		moved = m_partPlacement.PitchViewStep(-1, TRUE);
 
-	playMovementSound: {
-		LegoU32 spatialSound;
-		LegoFloat volume;
+	playMovementSound:
 		if (moved) {
 			spatialSound = 6;
 			volume = 0.6f;
@@ -396,14 +394,8 @@ LegoBool32 CarBuildScreen::HandleBuildKey(MenuWidget*, InputEventQueue::Event* p
 			spatialSound = 8;
 			volume = 0.7f;
 		}
-
-		position.m_x = 0.0f;
-		position.m_y = 0.0f;
-		position.m_z = 0.0f;
-		m_soundGroupBinding->PlaySpatialSound(spatialSound & 0xffff, &position, 100.0f, 200.0f, volume, 1.0f);
-		m_nextMode = nextMode;
-		return result;
-	}
+		spatial = TRUE;
+		break;
 	case c_carBuildKeyboardPlus:
 		if (m_partPlacement.CommitPiece()) {
 			nextMode = 6;
@@ -445,7 +437,16 @@ LegoBool32 CarBuildScreen::HandleBuildKey(MenuWidget*, InputEventQueue::Event* p
 		break;
 	}
 
-	m_soundGroupBinding->PlaySoundByIndex(sound & 0xffff);
+	if (!spatial) {
+		m_soundGroupBinding->PlaySoundByIndex(sound & 0xffff);
+	}
+	else {
+		position.m_x = 0.0f;
+		position.m_y = 0.0f;
+		position.m_z = 0.0f;
+		m_soundGroupBinding->PlaySpatialSound(spatialSound & 0xffff, &position, 100.0f, 200.0f, volume, 1.0f);
+	}
+
 	m_nextMode = nextMode;
 	return result;
 }
@@ -829,7 +830,7 @@ GolString* CarBuildScreen::GetHelpString(undefined4 p_index)
 		return NULL;
 	}
 
-	m_helpStrings.CopyStringByIndex(&m_tooltipText, g_carBuildTextIds[p_index]);
+	m_helpStrings.CopyStringByIndex(&m_tooltipText, g_carBuildTextIds[p_index - 1]);
 	return &m_tooltipText;
 }
 
@@ -840,47 +841,31 @@ GolFont* CarBuildScreen::GetHelpFont(undefined4 p_helpStringId)
 		return NULL;
 	}
 
-	LegoChar fontName[sizeof(g_carBuildHelpFontName)];
-	::memcpy(fontName, g_carBuildHelpFontName, sizeof(fontName));
+	GolName fontName;
+	::memcpy(fontName, "font_hlp", sizeof(fontName));
 	return m_renderer->FindFontByName(fontName);
 }
 
-// FUNCTION: LEGORACERS 0x004774e0
-void CarBuildScreen::HandleViewDrag(LegoS32 p_deltaX, LegoS32 p_deltaY)
+// FUNCTION: LEGORACERS 0x00474be0
+inline void CarBuildScreen::GetTooltipLayout(LegoS32*, LegoS32*, LegoS32* p_wrapWidth, LegoS32*)
 {
-	if (m_mode == c_modeBusy) {
-		return;
-	}
-
-	if (p_deltaX) {
-		m_partPlacement.RotateViewAnalog(-(static_cast<LegoFloat>(p_deltaX) * 0.01f));
-	}
-
-	if (p_deltaY) {
-		m_partPlacement.PitchViewAnalog(static_cast<LegoFloat>(p_deltaY) * 0.01f);
-	}
+	*p_wrapWidth = 0;
 }
 
-// FUNCTION: LEGORACERS 0x00477540
-LegoBool32 CarBuildScreen::UndoPiece()
+// FUNCTION: LEGORACERS 0x00474bf0
+inline MenuStyleTable* MenuGameScreen::GetMenuStyles()
 {
-	if (m_mode != c_modeBusy) {
-		LegoS32 carSetPartId;
-		LegoS32 pieceType;
-		LegoS32 colorRecordIndex;
-		m_partPlacement.UndoLastPiece(&carSetPartId, &pieceType, &colorRecordIndex);
-
-		if (carSetPartId) {
-			CarPartCarousel* partCarousel = &m_partCarousel;
-			partCarousel->SelectPartByType(carSetPartId);
-			partCarousel->SelectChoice(pieceType, colorRecordIndex);
-
-			m_categoryCarousel.SelectChild(&m_categoryIcons[m_context->m_partSet.GetSelectedEntry()->GetIndex()]);
-			m_partPlacement.SelectPieceChoice(partCarousel->GetChoiceIndex(partCarousel->GetSelectedIndex()));
-			m_nextMode = c_modeResetView;
-			return TRUE;
-		}
-	}
-
-	return FALSE;
+	return &m_sharedStyles;
 }
+
+// FUNCTION: LEGORACERS 0x00474c00
+inline MenuInputBindingTable* MenuGameScreen::GetMenuInputBindings()
+{
+	return &m_buttonBindings;
+}
+
+// GLOBAL: LEGORACERS 0x004b2a34
+static const LegoFloat g_twoPiGame = 6.2831855f;
+
+// GLOBAL: LEGORACERS 0x004c7660
+LegoFloat g_viewStepAngle = g_twoPiGame * 0.125f;

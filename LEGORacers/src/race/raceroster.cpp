@@ -1,3 +1,4 @@
+#include "race/raceconstants.h"
 #include "race/racestate.h"
 
 // FUNCTION: LEGORACERS 0x0043d150
@@ -103,7 +104,7 @@ void RaceRoster::TestRacerCollisions()
 	event = m_bodyList;
 	for (; event; event = event->m_next) {
 		if (event->m_active) {
-			target = event->m_descriptor.m_target->m_ownerData;
+			target = event->m_descriptor.m_target->m_racer;
 
 			if (target) {
 				model = CollisionEventQueue::GetEventEntity(event);

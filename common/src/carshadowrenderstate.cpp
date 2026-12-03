@@ -1,38 +1,40 @@
-#include "util/carshadowrenderstate.h"
+#include "carshadowrenderstate.h"
 
 #include "device/golpalettebase.h"
 #include "golmodelentity.h"
 #include "goltexture.h"
 #include "render/gold3drenderdevice.h"
+#include "silhouettemasks.h"
 
 #include <string.h>
+
+// This object's copies of the silhouettemasks.h flags.
+// GLOBAL: GOLDP 0x1005cd64
+// g_silhouetteClearMask
+
+// GLOBAL: GOLDP 0x1005cd68
+// g_silhouetteFlattenMask
+
+// GLOBAL: LEGORACERS 0x004be22c
+// g_silhouetteClearMask
+
+// GLOBAL: LEGORACERS 0x004be230
+// g_silhouetteFlattenMask
 
 DECOMP_SIZE_ASSERT(CarShadowRenderState::TransformedVertex, 0x0c)
 DECOMP_SIZE_ASSERT(CarShadowRenderState, 0x33c)
 
+// GLOBAL: GOLDP 0x10056ecc
 // GLOBAL: LEGORACERS 0x004af55c
-LegoU32 g_nextVertexIndex[3] = {1, 2, 0};
+extern const LegoU32 g_nextVertexIndex[3] = {1, 2, 0};
 
+// GLOBAL: GOLDP 0x10056ed8
 // GLOBAL: LEGORACERS 0x004af568
-LegoU32 g_previousVertexIndex[3] = {2, 0, 1};
+extern const LegoU32 g_previousVertexIndex[3] = {2, 0, 1};
 
-// GLOBAL: LEGORACERS 0x004be22c
-LegoU32 g_silhouetteClearMask = 1;
-
-// GLOBAL: LEGORACERS 0x004be230
-LegoU32 g_silhouetteFlattenMask = 2;
-
+// GLOBAL: GOLDP 0x1005cd6c
 // GLOBAL: LEGORACERS 0x004be234
-const GolMatrix3 g_identityMatrix = {1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
-
-// GLOBAL: LEGORACERS 0x004bef68
-LegoU32 g_silhouetteClearFlag = 1;
-
-// GLOBAL: LEGORACERS 0x004bef6c
-LegoU32 g_silhouetteFlattenFlag = 2;
-
-// GLOBAL: LEGORACERS 0x004c67f8
-CarShadowRenderState g_carShadowRenderState;
+LegoFloat g_identityMatrix[3][3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
 
 // FUNCTION: LEGORACERS 0x00416030 FOLDED
 void CarShadowRenderState::Begin(GolD3DRenderDevice*, GolModelEntity*, LegoU32)
@@ -166,7 +168,7 @@ void CarShadowRenderState::RenderEntity(GolModelEntity* p_model, LegoU32 p_lodIn
 
 	if (g_silhouetteFlattenMask & m_flags) {
 		p_model->CopyOrientation(&orientation);
-		p_model->SetOrientationMatrix(g_identityMatrix);
+		p_model->SetOrientationMatrix(*(const GolMatrix3*) g_identityMatrix);
 	}
 
 	m_renderer->DrawModelEntityWithScopedState(p_model, this, p_lodIndex);
@@ -305,7 +307,6 @@ void CarShadowRenderState::DrawTriangles4Bpp(TransformedVertex** p_triangle)
 				return;
 			}
 
-			LegoFloat yEndValue;
 			if (edge1EndsFirst) {
 				base1 = edge1;
 				edge1Index = g_nextVertexIndex[edge1Index];
@@ -316,7 +317,7 @@ void CarShadowRenderState::DrawTriangles4Bpp(TransformedVertex** p_triangle)
 				}
 				x1 = static_cast<LegoS32>(65536.0f * base1->m_x);
 				xStep1 = static_cast<LegoS32>(((edge1->m_x - base1->m_x) / deltaY1) * 65536.0f);
-				yEndValue = edge1->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge1->m_y)) & 0xffff0000;
 			}
 			else {
 				base0 = edge0;
@@ -328,10 +329,9 @@ void CarShadowRenderState::DrawTriangles4Bpp(TransformedVertex** p_triangle)
 				}
 				x0 = static_cast<LegoS32>(65536.0f * base0->m_x);
 				xStep0 = static_cast<LegoS32>(((edge0->m_x - base0->m_x) / deltaY0) * 65536.0f);
-				yEndValue = edge0->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge0->m_y)) & 0xffff0000;
 			}
 
-			yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * yEndValue)) & 0xffff0000;
 			if (y >= yEnd) {
 				return;
 			}
@@ -356,9 +356,9 @@ void CarShadowRenderState::DrawTriangles4Bpp(TransformedVertex** p_triangle)
 		}
 
 		y += 0x10000;
+		row += m_pitch;
 		x0 += xStep0;
 		x1 += xStep1;
-		row += m_pitch;
 	}
 }
 
@@ -449,7 +449,6 @@ void CarShadowRenderState::DrawTriangles8Bpp(TransformedVertex** p_triangle)
 				return;
 			}
 
-			LegoFloat yEndValue;
 			if (edge1EndsFirst) {
 				base1 = edge1;
 				edge1Index = g_nextVertexIndex[edge1Index];
@@ -460,7 +459,7 @@ void CarShadowRenderState::DrawTriangles8Bpp(TransformedVertex** p_triangle)
 				}
 				x1 = static_cast<LegoS32>(65536.0f * base1->m_x);
 				xStep1 = static_cast<LegoS32>(((edge1->m_x - base1->m_x) / deltaY1) * 65536.0f);
-				yEndValue = edge1->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge1->m_y)) & 0xffff0000;
 			}
 			else {
 				base0 = edge0;
@@ -472,10 +471,9 @@ void CarShadowRenderState::DrawTriangles8Bpp(TransformedVertex** p_triangle)
 				}
 				x0 = static_cast<LegoS32>(65536.0f * base0->m_x);
 				xStep0 = static_cast<LegoS32>(((edge0->m_x - base0->m_x) / deltaY0) * 65536.0f);
-				yEndValue = edge0->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge0->m_y)) & 0xffff0000;
 			}
 
-			yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * yEndValue)) & 0xffff0000;
 			if (y >= yEnd) {
 				return;
 			}
@@ -522,8 +520,8 @@ void CarShadowRenderState::DrawTriangles16Bpp(TransformedVertex** p_triangle)
 		topIndex = 1;
 	}
 
-	TransformedVertex* base0 = vertices[topIndex];
-	TransformedVertex* base1 = base0;
+	TransformedVertex* base1 = vertices[topIndex];
+	TransformedVertex* base0 = base1;
 	LegoU32 edge0Index = g_previousVertexIndex[topIndex];
 	LegoU32 edge1Index = g_nextVertexIndex[topIndex];
 	TransformedVertex* edge0 = vertices[edge0Index];
@@ -567,13 +565,13 @@ void CarShadowRenderState::DrawTriangles16Bpp(TransformedVertex** p_triangle)
 
 	LegoBool32 edge1EndsFirst;
 	LegoS32 yEnd;
-	if (edge0->m_y <= edge1->m_y) {
-		yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge0->m_y)) & 0xffff0000;
-		edge1EndsFirst = FALSE;
-	}
-	else {
+	if (edge0->m_y > edge1->m_y) {
 		yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge1->m_y)) & 0xffff0000;
 		edge1EndsFirst = TRUE;
+	}
+	else {
+		yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge0->m_y)) & 0xffff0000;
+		edge1EndsFirst = FALSE;
 	}
 
 	for (;;) {
@@ -582,7 +580,6 @@ void CarShadowRenderState::DrawTriangles16Bpp(TransformedVertex** p_triangle)
 				return;
 			}
 
-			LegoFloat yEndValue;
 			if (edge1EndsFirst) {
 				base1 = edge1;
 				edge1Index = g_nextVertexIndex[edge1Index];
@@ -593,7 +590,7 @@ void CarShadowRenderState::DrawTriangles16Bpp(TransformedVertex** p_triangle)
 				}
 				x1 = static_cast<LegoS32>(65536.0f * base1->m_x);
 				xStep1 = static_cast<LegoS32>(((edge1->m_x - base1->m_x) / deltaY1) * 65536.0f);
-				yEndValue = edge1->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge1->m_y)) & 0xffff0000;
 			}
 			else {
 				base0 = edge0;
@@ -605,20 +602,17 @@ void CarShadowRenderState::DrawTriangles16Bpp(TransformedVertex** p_triangle)
 				}
 				x0 = static_cast<LegoS32>(65536.0f * base0->m_x);
 				xStep0 = static_cast<LegoS32>(((edge0->m_x - base0->m_x) / deltaY0) * 65536.0f);
-				yEndValue = edge0->m_y;
+				yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * edge0->m_y)) & 0xffff0000;
 			}
 
-			yEnd = (0xffff - static_cast<LegoS32>(-65536.0f * yEndValue)) & 0xffff0000;
 			if (y >= yEnd) {
 				return;
 			}
 			advancedEdge = TRUE;
 		}
 
-		LegoS32 startX = (x0 + 0xffff) >> 16;
-		LegoS32 endX = (x1 + 0xffff) >> 16;
-		LegoU16* dst = reinterpret_cast<LegoU16*>(row) + startX;
-		LegoU16* end = reinterpret_cast<LegoU16*>(row) + endX;
+		LegoU16* dst = reinterpret_cast<LegoU16*>(row) + ((x0 + 0xffff) >> 16);
+		LegoU16* end = reinterpret_cast<LegoU16*>(row) + ((x1 + 0xffff) >> 16);
 		while (dst < end) {
 			*dst++ = color;
 		}

@@ -10,6 +10,7 @@
 #include "race/hazards/hazardcontext.h"
 #include "race/powerups/actiontarget.h"
 #include "race/powerups/racepowerupmanager.h"
+#include "race/raceconstants.h"
 #include "types.h"
 #include "world/golworlddatabase.h"
 
@@ -19,9 +20,6 @@ DECOMP_SIZE_ASSERT(CannonballRainHazard, 0x44)
 
 extern LegoU16 g_randomTable[1024];
 extern LegoU32 g_randomTableIndex;
-
-// GLOBAL: LEGORACERS 0x004b43a0
-extern const LegoFloat g_cannonballRainTransformOffsetScale = 35.0f;
 
 // FUNCTION: LEGORACERS 0x0048c440
 CannonballRainHazard::CannonballRainHazard()
@@ -131,7 +129,7 @@ void CannonballRainHazard::Update(undefined4 p_elapsedMs)
 	GolVec3 right;
 	transform->GetRight(&right);
 
-	LegoFloat scale = m_emitterEntity->GetModel(0)->GetScale();
+	LegoFloat scale = (((m_emitterEntity->GetModel(0)->GetScale())));
 	scale *= m_emitterEntity->GetScale();
 	position.m_x *= scale;
 	position.m_y *= scale;
@@ -143,14 +141,14 @@ void CannonballRainHazard::Update(undefined4 p_elapsedMs)
 	m_emitterEntity->RotateToWorld(right, &transformedRight);
 
 	LegoFloat transformedOffset = transformedRight.m_x;
-	transformedOffset *= g_cannonballRainTransformOffsetScale;
+	transformedOffset *= 35.0f;
 	m_emitterPosition.m_x -= transformedOffset;
 	m_unk0x30 = 30.0f;
 	transformedOffset = transformedRight.m_y;
-	transformedOffset *= g_cannonballRainTransformOffsetScale;
+	transformedOffset *= 35.0f;
 	m_emitterPosition.m_y -= transformedOffset;
 	transformedOffset = transformedRight.m_z;
-	transformedOffset *= g_cannonballRainTransformOffsetScale;
+	transformedOffset *= 35.0f;
 	m_emitterPosition.m_z -= transformedOffset;
 
 	g_randomTableIndex++;
@@ -163,7 +161,9 @@ void CannonballRainHazard::Update(undefined4 p_elapsedMs)
 	random = g_randomTable[g_randomTableIndex] % 4;
 	m_dropPosition.m_y = static_cast<LegoFloat>(random) + m_emitterPosition.m_y - 2.0f;
 	if (m_dropPosition.m_x == m_emitterPosition.m_x && m_dropPosition.m_y == m_emitterPosition.m_y) {
-		m_dropPosition.m_x += 2.0f;
+		LegoFloat positionX = m_dropPosition.m_x;
+		positionX += 2.0f;
+		m_dropPosition.m_x = positionX;
 	}
 
 	m_dropPosition.m_z = m_emitterPosition.m_z + 1.0f;
