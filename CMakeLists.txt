@@ -137,17 +137,6 @@ list(APPEND GOLDP_SOURCES "${CMAKE_SOURCE_DIR}/GolDP/portable/golsoftwarerendere
 # COM GUID storage is provided by miniwin.
 list(REMOVE_ITEM LEGORACERS_SOURCES "${CMAKE_SOURCE_DIR}/LEGORacers/src/app/guids.cpp")
 
-# GolTextureList::LoadTextures and the g_texture*File globals are defined in BOTH the exe (here,
-# LEGORACERS 0x004146a0) and the dll (GolDP goltexturelist.cpp/golimage.cpp, GOLDP 0x1002b890).
-# On desktop each Win32 binary keeps its own copy; the web's single static module makes them
-# collide. The two LoadTextures bodies are functionally identical (the exe inlines the member
-# writes the dll performs through inline accessors), so drop the exe copy on the web and let
-# goldp's serve both callers. (A cleaner unification into common/ is blocked by the GolDP copy's
-# dependency on the 3D renderer classes.)
-if (EMSCRIPTEN)
-  list(REMOVE_ITEM LEGORACERS_SOURCES "${CMAKE_SOURCE_DIR}/LEGORacers/src/model/goltexturelist.cpp")
-endif()
-
 # GolDP.dll ("Gol" renderer backend), linked directly instead of LoadLibrary'd.
 #
 # common/ is compiled into BOTH goldp and legoracers (with different BUILDING_* defines) so

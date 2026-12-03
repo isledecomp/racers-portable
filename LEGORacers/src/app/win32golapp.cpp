@@ -21,8 +21,11 @@
 #include <stdio.h>
 #include <string.h>
 
-extern HINSTANCE g_hInstance;
-extern HINSTANCE g_hPrevInstance;
+// GLOBAL: LEGORACERS 0x004c47e4
+HINSTANCE g_hInstance;
+
+// GLOBAL: LEGORACERS 0x004c47e8
+HINSTANCE g_hPrevInstance;
 
 DECOMP_SIZE_ASSERT(Win32GolApp, 0x944)
 

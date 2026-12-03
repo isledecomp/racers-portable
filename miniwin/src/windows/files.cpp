@@ -429,7 +429,7 @@ extern "C"
 		return getcwd(buffer, (size_t) maxlen);
 	}
 
-	char* itoa(int value, char* str, int radix)
+	char* _itoa(int value, char* str, int radix)
 	{
 		if (radix == 16) {
 			SDL_snprintf(str, 33, "%x", value);

@@ -1,6 +1,7 @@
 #include "decomp.h"
 #include "golmateriallibrary.h"
 #include "race/powerups/racepowerupmanager.h"
+#include "race/raceconstants.h"
 #include "render/gold3drenderdevice.h"
 #include "world/golworlddatabase.h"
 
@@ -224,7 +225,8 @@ void RacePowerupManager::BrickDebris::Spawn(const GolVec3* p_position, const Gol
 			}
 
 			if (p_racer) {
-				material = m_manager->m_raceState->GetMaterialLibrary()->GetItem(p_racer->m_materialIndex);
+				LegoU32 materialIdx = p_racer->m_materialIndex;
+				material = m_manager->m_raceState->GetMaterialLibrary()->GetItem(materialIdx);
 			}
 
 			m_entries[entryIndex]

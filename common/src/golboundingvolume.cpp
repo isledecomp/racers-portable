@@ -13,26 +13,55 @@ DECOMP_SIZE_ASSERT(GolBoundingVolume::TraversalEntry, 0x0c)
 DECOMP_SIZE_ASSERT(GolBoundingVolume, 0x64)
 DECOMP_SIZE_ASSERT(GolBoundingVolume::BvbTxtParser, 0x1fc)
 
+// The BSP plane normals are stored as 2.30 fixed point.
+// GLOBAL: GOLDP 0x10056c38
+const LegoFloat g_planeNormalScale = 1.0f / 1073741824.0f;
+
+// The first four are unreferenced.
+
+// GLOBAL: GOLDP 0x10063b70
+// GLOBAL: LEGORACERS 0x004c26d8
+GolVec3 g_unk0x004c26d8 = {0.0f, 0.0f, 0.0f};
+
+// GLOBAL: GOLDP 0x10063b7c
+// GLOBAL: LEGORACERS 0x004c26e4
+undefined4 g_unk0x004c26e4 = 0;
+
+// GLOBAL: GOLDP 0x10063b80
+// GLOBAL: LEGORACERS 0x004c26e8
+GolVec3 g_unk0x004c26e8 = {0.0f, 0.0f, 0.0f};
+
+// GLOBAL: GOLDP 0x10063b8c
+// GLOBAL: LEGORACERS 0x004c26f4
+undefined4 g_unk0x004c26f4 = 0;
+
+// GLOBAL: GOLDP 0x10063b90
 // GLOBAL: LEGORACERS 0x004c26f8
-GolVec3 g_edge0;
+GolVec3 g_edge0 = {0.0f, 0.0f, 0.0f};
 
+// GLOBAL: GOLDP 0x10063b9c
 // GLOBAL: LEGORACERS 0x004c2704
-undefined4 g_unk0x004c2704;
+undefined4 g_unk0x004c2704 = 0;
 
+// GLOBAL: GOLDP 0x10063ba0
 // GLOBAL: LEGORACERS 0x004c2708
-GolVec3 g_edge1;
+GolVec3 g_edge1 = {0.0f, 0.0f, 0.0f};
 
+// GLOBAL: GOLDP 0x10063bac
 // GLOBAL: LEGORACERS 0x004c2714
-undefined4 g_unk0x004c2714;
+undefined4 g_unk0x004c2714 = 0;
 
+// GLOBAL: GOLDP 0x10063bb0
 // GLOBAL: LEGORACERS 0x004c2718
-GolVec3 g_hitNormal;
+GolVec3 g_hitNormal = {0.0f, 0.0f, 0.0f};
 
+// GLOBAL: GOLDP 0x10063bbc
 // GLOBAL: LEGORACERS 0x004c2724
-undefined4 g_unk0x004c2724;
+undefined4 g_unk0x004c2724 = 0;
 
+// GLOBAL: GOLDP 0x10063bc0
 // GLOBAL: LEGORACERS 0x004c2728
-GolVec3 g_segmentDelta;
+GolVec3 g_segmentDelta = {0.0f, 0.0f, 0.0f};
 
 // FUNCTION: GOLDP 0x1001b770
 GolBoundingVolume::GolBoundingVolume() : m_activeMaterialTable(&m_materialTable)
@@ -253,9 +282,9 @@ void GolBoundingVolume::ParseNodesFixedPoint(GolFileParser& p_parser)
 		i3[1] = p_parser.ReadInteger();
 		i3[2] = p_parser.ReadInteger();
 		GolVec3* ptrVec = &m_nodes[i].m_planeNormal;
-		ptrVec->m_x = static_cast<float>(i3[0]) / static_cast<float>(0x40000000);
-		ptrVec->m_y = static_cast<float>(i3[1]) / static_cast<float>(0x40000000);
-		ptrVec->m_z = static_cast<float>(i3[2]) / static_cast<float>(0x40000000);
+		ptrVec->m_x = static_cast<float>(i3[0]) * g_planeNormalScale;
+		ptrVec->m_y = static_cast<float>(i3[1]) * g_planeNormalScale;
+		ptrVec->m_z = static_cast<float>(i3[2]) * g_planeNormalScale;
 		m_nodes[i].m_firstTriangle = p_parser.ReadInteger();
 		m_nodes[i].m_triangleCount = p_parser.ReadInteger();
 	}
@@ -370,9 +399,9 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 			stack->m_stage++;
 			if (childIndex < c_invalidChildIndex) {
 				stack++;
+				node = &m_nodes[childIndex];
 				stack->m_nodeIndex = childIndex;
 				stack->m_stage = 0;
-				node = &m_nodes[childIndex];
 			}
 		}
 		else if (stage == 1) {
@@ -406,14 +435,16 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 
 			m_hitNode = node;
 			GolVec3* segmentStart = &m_segmentStart;
-			g_segmentDelta.m_x = m_segmentEnd.m_x - segmentStart->m_x;
-			g_segmentDelta.m_y = m_segmentEnd.m_y - segmentStart->m_y;
-			g_segmentDelta.m_z = m_segmentEnd.m_z - segmentStart->m_z;
+			GolVec3* segmentEnd = &m_segmentEnd;
+			g_segmentDelta.m_x = segmentEnd->m_x - segmentStart->m_x;
+			g_segmentDelta.m_y = segmentEnd->m_y - segmentStart->m_y;
+			g_segmentDelta.m_z = segmentEnd->m_z - segmentStart->m_z;
 
+			GolVec3* hitPoint = m_hitPoint;
 			LegoFloat amount = m_startDistance;
 			amount /= m_startDistance + m_endDistance;
 			GolCameraBase::Scale(&g_segmentDelta, amount, &scaledDelta);
-			GolCameraBase::Add(segmentStart, &scaledDelta, m_hitPoint);
+			GolCameraBase::Add(segmentStart, &scaledDelta, hitPoint);
 
 			GolVec3* positions = m_vertices->GetPositions();
 			Triangle* triangle = &m_triangles[m_hitNode->m_firstTriangle];
@@ -440,7 +471,11 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 						m_hitTriangle->m_normal.m_x = g_hitNormal.m_x;
 						m_hitTriangle->m_normal.m_y = g_hitNormal.m_y;
 						m_hitTriangle->m_normal.m_z = g_hitNormal.m_z;
-						m_hitTriangle->m_planeDistance = -GolCameraBase::Dot2(&m_hitTriangle->m_vertex0, &g_hitNormal);
+						LegoFloat vx = m_hitTriangle->m_vertex0.m_x;
+						LegoFloat vy = m_hitTriangle->m_vertex0.m_y;
+						LegoFloat vz = m_hitTriangle->m_vertex0.m_z;
+						m_hitTriangle->m_planeDistance =
+							-(vz * g_hitNormal.m_z + vy * g_hitNormal.m_y + vx * g_hitNormal.m_x);
 
 						if (m_hitRecord) {
 							*m_hitRecord = static_cast<RaceEventRecord*>(
@@ -452,7 +487,7 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 							*m_hitAmount = amount;
 						}
 
-						return TRUE;
+						goto done;
 					}
 
 					candidate = triangle;
@@ -468,7 +503,10 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 				m_hitTriangle->m_normal.m_x = g_hitNormal.m_x;
 				m_hitTriangle->m_normal.m_y = g_hitNormal.m_y;
 				m_hitTriangle->m_normal.m_z = g_hitNormal.m_z;
-				m_hitTriangle->m_planeDistance = -GolCameraBase::Dot2(&m_hitTriangle->m_vertex0, &g_hitNormal);
+				LegoFloat vx = m_hitTriangle->m_vertex0.m_x;
+				LegoFloat vy = m_hitTriangle->m_vertex0.m_y;
+				LegoFloat vz = m_hitTriangle->m_vertex0.m_z;
+				m_hitTriangle->m_planeDistance = -(vz * g_hitNormal.m_z + vy * g_hitNormal.m_y + vx * g_hitNormal.m_x);
 
 				if (m_hitRecord) {
 					*m_hitRecord =
@@ -479,7 +517,7 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 					*m_hitAmount = amount;
 				}
 
-				return TRUE;
+				goto done;
 			}
 
 			if (childIndex < c_invalidChildIndex) {
@@ -498,6 +536,8 @@ LegoBool32 GolBoundingVolume::IntersectSegment(
 			node = &m_nodes[stack->m_nodeIndex];
 		}
 	}
+done:
+	return TRUE;
 }
 
 // FUNCTION: LEGORACERS 0x004044f0

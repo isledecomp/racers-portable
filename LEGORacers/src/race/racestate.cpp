@@ -4,6 +4,7 @@
 #include "audio/spatialsoundinstance.h"
 #include "audio/streamingsoundinstance.h"
 #include "camera/golcamera.h"
+#include "carshadowrenderstate.h"
 #include "cmbmodelpart.h"
 #include "golbinparser.h"
 #include "golerror.h"
@@ -13,6 +14,7 @@
 #include "menu/runtime/cutsceneparticle.h"
 #include "menu/runtime/cutsceneplayer.h"
 #include "race/racecameracontroller.h"
+#include "race/raceconstants.h"
 #include "race/raceeventtable.h"
 #include "race/raceforcefeedback.h"
 #include "race/racehud.h"
@@ -21,7 +23,6 @@
 #include "race/timeracemanager.h"
 #include "render/gold3drenderdevice.h"
 #include "surface/gold3dtexture.h"
-#include "util/carshadowrenderstate.h"
 
 #include <float.h>
 #include <math.h>
@@ -36,22 +37,51 @@ DECOMP_SIZE_ASSERT(RaceRoster, 0x194)
 
 extern const LegoFloat g_ghostAnimationRateScale;
 extern const LegoFloat g_ghostSampleFractionScale;
-extern LegoU32 g_silhouetteClearFlag;
-extern LegoU32 g_silhouetteFlattenFlag;
 extern LegoFloat g_cosineTable[1024];
 
 extern const LegoFloat g_pathMinSegmentLengthSquared;
 
-extern const LegoFloat g_unk0x004b0a1c;
-extern const LegoChar* g_racerDatabaseNames[3];
-extern const LegoFloat g_proximityPitchFloor;
-extern const LegoFloat g_proximityPitchBand;
-extern const LegoFloat g_proximityPitchSpeedRange;
-extern const LegoFloat g_carModelScale;
-extern const LegoFloat g_driverModelScale;
-extern const LegoFloat g_proximitySoundMinDistance;
-extern const LegoFloat g_proximitySoundMaxDistance;
-extern LegoFloat g_proximitySoundMaxDistanceSquared;
+// GLOBAL: LEGORACERS 0x004b0a00
+extern const LegoFloat g_driverModelScale = 250000.0f;
+
+// GLOBAL: LEGORACERS 0x004b0a08
+extern const LegoFloat g_proximityPitchFloor = 0.40000001f;
+
+// GLOBAL: LEGORACERS 0x004b0a0c
+extern const LegoFloat g_proximityPitchBand = 0.1f;
+
+// GLOBAL: LEGORACERS 0x004b0a10
+extern const LegoFloat g_proximityPitchSpeedRange = 0.17f;
+
+// GLOBAL: LEGORACERS 0x004b0a14
+extern const LegoFloat g_carModelScale = 250000.0f;
+
+// GLOBAL: LEGORACERS 0x004b0a18
+extern const LegoFloat g_proximitySoundMinDistance = 30.0f;
+
+// GLOBAL: LEGORACERS 0x004b0a1c
+extern const LegoFloat g_unk0x004b0a1c = 2.0f;
+
+// GLOBAL: LEGORACERS 0x004b0a20
+extern const LegoFloat g_proximitySoundMaxDistance = 200.0f;
+
+// GLOBAL: LEGORACERS 0x004b0a24
+const LegoChar g_carshadName[] = "carshad";
+
+// GLOBAL: LEGORACERS 0x004bef3c
+const LegoChar* g_racerDatabaseNames[3] = {"drivers", "champs", "chassis"};
+
+// GLOBAL: LEGORACERS 0x004c67a8
+LegoFloat g_proximitySoundMaxDistanceSquared = g_proximitySoundMaxDistance * g_proximitySoundMaxDistance;
+
+// GLOBAL: LEGORACERS 0x004be02c
+// $S12
+
+// GLOBAL: LEGORACERS 0x004c67ac
+undefined4 g_unk0x004c67ac = 0;
+
+// GLOBAL: LEGORACERS 0x004c67b0
+RaceState::RacerProgressEntry RaceState::g_racerProgressEntries[RaceState::c_racerProgressEntryCount] = {0};
 
 DECOMP_SIZE_ASSERT(RaceRouteRecord, 0x48)
 DECOMP_SIZE_ASSERT(Racer::StandingsDeltaEntry, 0x0c)
@@ -314,7 +344,7 @@ void RaceState::CreateRacer(
 		initParams.m_bodyModel = m_roster.m_customCarModels[m_roster.m_customCarCount];
 
 		if (p_slot->m_altModel == NULL) {
-			LegoChar fallbackName[3];
+			LegoChar fallbackName[5];
 			fallbackName[0] = 'b';
 			fallbackName[1] = 'b';
 			fallbackName[2] = '\0';
@@ -352,12 +382,13 @@ void RaceState::CreateRacer(
 	}
 
 	initParams.m_driverMountOffset = chassisItem->m_driverMountOffset;
-	initParams.m_racer = &m_roster.m_racers[p_racerIndex];
+	LegoU32 racerIndex = p_racerIndex;
+	initParams.m_racer = &m_roster.m_racers[racerIndex];
 	initParams.m_shadowWidth = chassisItem->m_shadowSize.m_x;
 	initParams.m_shadowLength = chassisItem->m_shadowSize.m_y;
 	initParams.m_frontSkidWidth = chassisItem->m_skidWidths.m_x;
 	initParams.m_rearSkidWidth = chassisItem->m_skidWidths.m_y;
-	::strncpy(initParams.m_materialName, "carshad", sizeof(initParams.m_materialName));
+	::strncpy(initParams.m_materialName, g_carshadName, sizeof(initParams.m_materialName));
 	initParams.m_materialName[sizeof(initParams.m_materialName) - 1] = static_cast<LegoChar>('0' + p_racerIndex);
 
 	for (LegoU32 i = 0; i < sizeOfArray(initParams.m_wheelOffsets); i++) {
@@ -376,12 +407,8 @@ void RaceState::CreateRacer(
 		racerParams.m_weight = 0.0f;
 	}
 	else {
-		racerParams.m_centerOfMass.m_x = p_slot->m_centroidX;
-		racerParams.m_centerOfMass.m_x *= 0.25f;
-		racerParams.m_centerOfMass.m_x += chassisItem->m_centerOfMass.m_x;
-		racerParams.m_centerOfMass.m_y = p_slot->m_centroidY;
-		racerParams.m_centerOfMass.m_y *= 0.25f;
-		racerParams.m_centerOfMass.m_y += chassisItem->m_centerOfMass.m_y;
+		racerParams.m_centerOfMass.m_x = p_slot->m_centroidX * 0.25f + chassisItem->m_centerOfMass.m_x;
+		racerParams.m_centerOfMass.m_y = p_slot->m_centroidY * 0.25f + chassisItem->m_centerOfMass.m_y;
 		racerParams.m_centerOfMass.m_z = chassisItem->m_centerOfMass.m_z;
 		racerParams.m_mass = chassisItem->m_baseMass + p_slot->m_highPieceCount;
 		racerParams.m_weight = p_slot->m_highPieceCount;
@@ -428,14 +455,12 @@ void RaceState::CreateRacer(
 	shadowMaterialParams.m_texture = shadowTexture;
 	shadowMaterial->SetParams(p_context->m_renderer, shadowMaterialParams);
 
-	Racer* racer = &m_roster.m_racers[p_racerIndex];
-
 	LegoEventQueue::Descriptor descriptor;
 	descriptor.m_type = LegoEventQueue::Descriptor::c_typeCollision;
 	descriptor.m_flags = 5;
 	descriptor.m_hitThreshold = 0;
-	descriptor.m_data = &racer->m_physics;
-	m_roster.m_racerEvents[p_racerIndex] = m_roster.AllocateEvent(racer, &descriptor);
+	descriptor.m_data = &m_roster.m_racers[racerIndex].m_physics;
+	m_roster.m_racerEvents[p_racerIndex] = m_roster.AllocateEvent(&m_roster.m_racers[racerIndex], &descriptor);
 }
 
 // FUNCTION: LEGORACERS 0x0043bc10
@@ -523,39 +548,25 @@ void RaceState::RecordBestTimes(LegoRacers::Context* p_context)
 	LegoU32 bestRacerIndex = c_invalidTime;
 	LegoU32 racerCount = m_roster.m_racerCount;
 
-	if (racerCount > 0) {
-		LegoU32 racerIndex;
+	for (LegoU32 racerIndex = 0; racerIndex < racerCount; racerIndex++) {
+		if (!p_context->m_playerSetupSlots[racerIndex].m_slotState) {
 
-		racerIndex = 0;
-		do {
-			if (!p_context->m_playerSetupSlots[racerIndex].m_slotState) {
-				Racer* racer = &m_roster.m_racers[racerIndex];
-				LegoU32 lapCount = m_setup.m_lapCount;
-				if (racer->m_lapsCompleted >= lapCount) {
-					LegoU32 raceTime = 0;
-					if (lapCount > 0) {
-						LegoU32 remaining = lapCount;
-						LegoU32* lapTimes = racer->m_lapTimes;
-
-						do {
-							LegoU32 lapTime = *lapTimes;
-							if (lapTime < bestLapTime) {
-								bestLapTime = lapTime;
-								bestRacerIndex = racerIndex;
-							}
-							raceTime += lapTime;
-							lapTimes++;
-						} while (--remaining);
+			if (m_roster.m_racers[racerIndex].m_lapsCompleted >= m_setup.m_lapCount) {
+				LegoU32 raceTime = 0;
+				for (LegoU32 lap = 0; lap < m_setup.m_lapCount; lap++) {
+					LegoU32 lapTime = m_roster.m_racers[racerIndex].m_lapTimes[lap];
+					if (lapTime < bestLapTime) {
+						bestLapTime = lapTime;
+						bestRacerIndex = racerIndex;
 					}
+					raceTime += lapTime;
+				}
 
-					if (raceTime < bestRaceTime) {
-						bestRaceTime = raceTime;
-					}
+				if (raceTime < bestRaceTime) {
+					bestRaceTime = raceTime;
 				}
 			}
-
-			racerIndex++;
-		} while (racerIndex < racerCount);
+		}
 	}
 
 	if (bestLapTime < c_invalidTime) {
@@ -637,8 +648,6 @@ void RaceState::UpdateRacers(LegoU32 p_elapsedMs)
 // FUNCTION: LEGORACERS 0x0043c1b0
 void RaceState::UpdateStandings()
 {
-	GolVec3 position;
-
 	Racer* racer = m_roster.m_racers;
 	LegoU32 racerIndex;
 	for (racerIndex = 0; racerIndex < m_roster.m_racerCount; racerIndex++, racer++) {
@@ -670,21 +679,20 @@ void RaceState::UpdateStandings()
 		}
 	}
 
-	LegoU32 groupStart;
-	for (groupStart = 0; groupStart < m_roster.m_racerCount - 1;) {
-		LegoU32 groupEnd = groupStart + 1;
+	for (sortIndex = 0; sortIndex < m_roster.m_racerCount - 1;) {
+		LegoU32 groupEnd = sortIndex + 1;
 		while (groupEnd < m_roster.m_racerCount &&
-			   g_racerProgressEntries[groupStart].m_progress == g_racerProgressEntries[groupEnd].m_progress) {
+			   g_racerProgressEntries[sortIndex].m_progress == g_racerProgressEntries[groupEnd].m_progress) {
 			groupEnd++;
 		}
 
-		CheckpointGraph::Entry* pathField = g_racerProgressEntries[groupStart].m_racer->m_checkpoint;
-		if (groupEnd > groupStart + 1 && pathField) {
-			RacerProgressEntry* tiedEntry = &g_racerProgressEntries[groupStart];
-			LegoU32 tiedCount = groupEnd - groupStart;
-			do {
-
-				tiedEntry->m_racer->m_visuals.m_carEntity->GetPosition(&position);
+		CheckpointGraph::Entry* pathField = g_racerProgressEntries[sortIndex].m_racer->m_checkpoint;
+		if (groupEnd > sortIndex + 1 && pathField) {
+			GolVec3 position;
+			LegoU32 tiedIndex;
+			for (tiedIndex = sortIndex; tiedIndex < groupEnd; tiedIndex++) {
+				g_racerProgressEntries[tiedIndex].m_tieBreakDistance += 0;
+				g_racerProgressEntries[tiedIndex].m_racer->m_visuals.m_carEntity->GetPosition(&position);
 
 				LegoFloat nearestPlaneDistance = FLT_MAX;
 				LegoU32 planeIndex;
@@ -693,8 +701,8 @@ void RaceState::UpdateStandings()
 					if (checkpointIndex != 0xff) {
 						LegoU32 checkpointNumber = checkpointIndex;
 						CheckpointGraph::Entry* plane = m_roster.m_checkpointGraph->GetCheckpoint(checkpointNumber);
-						LegoFloat distance = ((plane->m_planeNormal.m_z) * (position.m_z));
-						distance += ((plane->m_planeNormal.m_y) * (position.m_y));
+						LegoFloat distance = (plane->m_planeNormal.m_z) * position.m_z;
+						distance += (plane->m_planeNormal.m_y) * position.m_y;
 						distance += position.m_x * plane->m_planeNormal.m_x;
 						distance += plane->m_planeDistance;
 						if (distance < nearestPlaneDistance) {
@@ -703,39 +711,38 @@ void RaceState::UpdateStandings()
 					}
 				}
 
-				tiedEntry->m_tieBreakDistance = nearestPlaneDistance;
-				tiedEntry++;
-			} while (--tiedCount);
+				g_racerProgressEntries[tiedIndex].m_tieBreakDistance = nearestPlaneDistance;
+			}
 
-			LegoU32 tiedSortIndex;
-			for (tiedSortIndex = groupStart; tiedSortIndex < groupEnd; tiedSortIndex++) {
-				LegoU32 maxIndex = tiedSortIndex;
-				LegoFloat maxDistance = g_racerProgressEntries[tiedSortIndex].m_tieBreakDistance;
+			LegoU32 tieIndex;
+			for (tieIndex = sortIndex; tieIndex < groupEnd; tieIndex++) {
+				LegoU32 maxIndex = tieIndex;
+				LegoFloat maxDistance = g_racerProgressEntries[tieIndex].m_tieBreakDistance;
 
 				LegoU32 tiedScanIndex;
-				for (tiedScanIndex = tiedSortIndex + 1; tiedScanIndex < groupEnd; tiedScanIndex++) {
+				for (tiedScanIndex = tieIndex + 1; tiedScanIndex < groupEnd; tiedScanIndex++) {
 					if (maxDistance < g_racerProgressEntries[tiedScanIndex].m_tieBreakDistance) {
 						maxDistance = g_racerProgressEntries[tiedScanIndex].m_tieBreakDistance;
 						maxIndex = tiedScanIndex;
 					}
 				}
 
-				if (maxIndex > tiedSortIndex) {
-					LegoFloat progress = g_racerProgressEntries[tiedSortIndex].m_progress;
-					g_racerProgressEntries[tiedSortIndex].m_progress = g_racerProgressEntries[maxIndex].m_progress;
+				if (maxIndex > tieIndex) {
+					LegoFloat progress = g_racerProgressEntries[tieIndex].m_progress;
+					g_racerProgressEntries[tieIndex].m_progress = g_racerProgressEntries[maxIndex].m_progress;
 					g_racerProgressEntries[maxIndex].m_progress = progress;
-					LegoFloat distance = g_racerProgressEntries[tiedSortIndex].m_tieBreakDistance;
-					g_racerProgressEntries[tiedSortIndex].m_tieBreakDistance =
+					LegoFloat distance = g_racerProgressEntries[tieIndex].m_tieBreakDistance;
+					g_racerProgressEntries[tieIndex].m_tieBreakDistance =
 						g_racerProgressEntries[maxIndex].m_tieBreakDistance;
 					g_racerProgressEntries[maxIndex].m_tieBreakDistance = distance;
-					Racer* racer = g_racerProgressEntries[tiedSortIndex].m_racer;
-					g_racerProgressEntries[tiedSortIndex].m_racer = g_racerProgressEntries[maxIndex].m_racer;
+					Racer* racer = g_racerProgressEntries[tieIndex].m_racer;
+					g_racerProgressEntries[tieIndex].m_racer = g_racerProgressEntries[maxIndex].m_racer;
 					g_racerProgressEntries[maxIndex].m_racer = racer;
 				}
 			}
 		}
 
-		groupStart++;
+		sortIndex++;
 	}
 
 	LegoU32 rankIndex;
@@ -746,6 +753,7 @@ void RaceState::UpdateStandings()
 	}
 
 	if (m_roster.m_proximitySound && m_roster.m_currentRacer) {
+		GolVec3 position;
 
 		Racer* nearestRacer = NULL;
 		LegoFloat nearestDistanceSquared = FLT_MAX;
@@ -753,10 +761,10 @@ void RaceState::UpdateStandings()
 
 		LegoU32 nearestIndex;
 		for (nearestIndex = 0; nearestIndex < m_roster.m_racerCount; nearestIndex++) {
-			Racer* racer = &m_roster.m_racers[nearestIndex];
-			if (racer != m_roster.m_currentRacer) {
+
+			if ((&m_roster.m_racers[nearestIndex]) != m_roster.m_currentRacer) {
 				GolVec3 racerPosition;
-				racer->m_visuals.m_carEntity->GetPosition(&racerPosition);
+				m_roster.m_racers[nearestIndex].m_visuals.m_carEntity->GetPosition(&racerPosition);
 
 				LegoFloat deltaX = position.m_x - racerPosition.m_x;
 				LegoFloat deltaY = position.m_y - racerPosition.m_y;
@@ -776,7 +784,7 @@ void RaceState::UpdateStandings()
 
 			nearestRacer->m_visuals.m_carEntity->GetPosition(&position);
 			GolVec3 velocity = nearestRacer->m_physics.m_velocity;
-			m_roster.m_proximitySound->SetPosition(position);
+			m_roster.m_proximitySound->SetPosition(&position);
 			velocity.m_x *= g_unk0x004b0a1c;
 			velocity.m_y *= g_unk0x004b0a1c;
 			velocity.m_z *= g_unk0x004b0a1c;
@@ -1175,11 +1183,9 @@ void RaceState::ComputeStandingsDeltas(Racer* p_racer, Racer::StandingsDeltaEntr
 			LegoU32 remaining = m_setup.m_lapCount;
 
 			if (remaining > 0) {
-				LegoU32* lapTime = m_roster.m_racers[racerIndex].m_lapTimes;
-
-				do {
-					otherTime += *lapTime++;
-				} while (--remaining);
+				for (LegoU32 lapIndex = 0; lapIndex < remaining; lapIndex++) {
+					otherTime += m_roster.m_racers[racerIndex].m_lapTimes[lapIndex];
+				}
 			}
 
 			p_entries[racerIndex].m_delta = otherTime - racerTime;

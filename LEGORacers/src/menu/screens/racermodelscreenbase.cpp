@@ -11,10 +11,18 @@
 #include "golstringtable.h"
 #include "menu/menugamecontext.h"
 #include "racer/drivercosmetics.h"
+#include "silhouettemasks.h"
 #include "world/golworlddatabase.h"
 
 #include <float.h>
 #include <string.h>
+
+// This object's copies of the silhouettemasks.h flags.
+// GLOBAL: LEGORACERS 0x004c21b4
+// g_silhouetteClearMask
+
+// GLOBAL: LEGORACERS 0x004c21b8
+// g_silhouetteFlattenMask
 
 DECOMP_SIZE_ASSERT(RacerModelScreenBase, 0x270c)
 
@@ -28,7 +36,7 @@ LegoU16 g_racerIdleAnimTextIds[8] = {116, 117, 119, 120, 121, 122, 123, 0};
 LegoU16 g_racerSelectAnimTextIds[3] = {124, 126, 127};
 
 // GLOBAL: LEGORACERS 0x004b3c74
-LegoFloat g_racerPickMaxFloat = FLT_MAX;
+extern const LegoFloat g_racerPickMaxFloat = FLT_MAX;
 
 // FUNCTION: LEGORACERS 0x00485890
 RacerModelScreenBase::RacerModelScreenBase()
@@ -99,20 +107,20 @@ void RacerModelScreenBase::OpenRecordCursors(MenuGameContext* p_context, LegoU32
 	for (LegoS32 i = 0; i < m_modelSlotCount; i++) {
 		LegoU32* count = &m_recordCounts[i];
 		InputBindingState::PlayerState* player = &players[i];
-		SaveRecordCursor* modelState = &m_recordCursors[i];
 
-		modelState->SetSaveSystem(&p_context->m_saveSystem);
-		modelState->Begin(p_mask);
-		*count = modelState->CountRecords(p_mask);
+		m_recordCursors[i].SetSaveSystem(&p_context->m_saveSystem);
+		m_recordCursors[i].Begin(p_mask);
+		*count = m_recordCursors[i].CountRecords(p_mask);
 
 		if (*count) {
-			SaveRecordList::Record* firstRecord = modelState->GetSelectedRecord();
+			SaveRecordList::Record* firstRecord = m_recordCursors[i].GetSelectedRecord();
 			LegoU32 selectedRecordId = player->m_selectedRecordId;
-			LegoU32 selectedRecordSource = player->m_selectedRecordSource;
 			LegoU32 selectedSaveIndex = player->m_selectedSaveIndex;
+			LegoU32 selectedRecordSource = player->m_selectedRecordSource;
+			player->m_selectedSaveIndex |= 0;
 
 			while (TRUE) {
-				SaveRecordList::Record* record = modelState->SelectNext();
+				SaveRecordList::Record* record = m_recordCursors[i].SelectNext();
 
 				if (record->m_recordSource == selectedRecordSource && record->m_saveIndex == selectedSaveIndex &&
 					record->m_recordId == selectedRecordId) {
@@ -124,9 +132,9 @@ void RacerModelScreenBase::OpenRecordCursors(MenuGameContext* p_context, LegoU32
 					continue;
 				}
 
-				record = modelState->SelectNext();
+				record = m_recordCursors[i].SelectNext();
 				while (record->m_recordSource == 3 && firstRecord != record) {
-					record = modelState->SelectNext();
+					record = m_recordCursors[i].SelectNext();
 				}
 
 				break;

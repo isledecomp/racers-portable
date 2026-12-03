@@ -24,10 +24,12 @@
 #include "material/goltexturelist.h"
 #include "menu/menuscreenid.h"
 #include "menu/screens/menugamescreen.h"
+#include "race/raceconstants.h"
 #include "race/racemoderunner.h"
 #include "render/golcommondrawstate.h"
 #include "render/goldrawstate.h"
 #include "save/memorycardsavegame.h"
+#include "silhouettemasks.h"
 #include "surface/gold3dtexture.h"
 
 #include <float.h>
@@ -36,6 +38,13 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
+
+// This object's copies of the silhouettemasks.h flags.
+// GLOBAL: LEGORACERS 0x004beb70
+// g_silhouetteClearMask
+
+// GLOBAL: LEGORACERS 0x004beb74
+// g_silhouetteFlattenMask
 
 DECOMP_SIZE_ASSERT(MenuManager, 0x4dd4)
 DECOMP_SIZE_ASSERT(MenuGameContext, 0x4bc8)
@@ -48,22 +57,23 @@ const LegoFloat g_menuManagerMaxFloat = FLT_MAX;
 // GLOBAL: LEGORACERS 0x004beb78
 LegoFloat g_menuViewportParams[7] = {0.04f, 0.04f, 0.04f, 0.04f, 0.39f, 0.4f, 0.04f};
 
-// GLOBAL: LEGORACERS 0x004c4918
-MenuManager* g_menuManager = NULL;
-
-// GLOBAL: LEGORACERS 0x004c4928
-DisplayDriverGuid g_displayDriverGuid = {0};
-
 extern LegoU16 g_randomTable[1024];
 extern LegoU32 g_randomTableIndex;
 
 DECOMP_SIZE_ASSERT(RaceModeRunner, 0x37b8)
 
-// GLOBAL: LEGORACERS 0x004c4914
-RaceModeRunner* g_raceModeRunner = NULL;
+// GLOBAL: LEGORACERS 0x004c4918
+MenuManager* g_menuManager = NULL;
 
 // GLOBAL: LEGORACERS 0x004c491c
-LegoChar g_raceNameBuffer[9];
+LegoChar g_raceNameBuffer[9] = {0};
+
+// GLOBAL: LEGORACERS 0x004c4928
+DisplayDriverGuid g_displayDriverGuid = {0};
+
+// Unreferenced.
+// GLOBAL: LEGORACERS 0x004c4938
+undefined g_unk0x004c4938[0x100] = {0};
 
 // FUNCTION: LEGORACERS 0x0042c1b0
 RaceModeRunner::RaceModeRunner()
@@ -460,11 +470,18 @@ void MenuManager::UnloadMenuImages()
 	}
 }
 
+// Copies one save record.
+inline void CopySaveRecord(void* p_dest, const void* p_src, LegoU32 p_size)
+{
+	::memcpy(p_dest, p_src, p_size);
+}
+
 // FUNCTION: LEGORACERS 0x0042d0e0
 void MenuManager::InitializeSaveSystem()
 {
 	const GUID* displayDriverGuid = m_gameContext.m_context->m_golApp->GetDrawState()->GetCurrentDriverGuid();
 	GUID currentDisplayDriverGuid;
+	LegoU32 i;
 
 	if (!displayDriverGuid) {
 		::memset(&currentDisplayDriverGuid, 0, sizeof(currentDisplayDriverGuid));
@@ -490,10 +507,17 @@ void MenuManager::InitializeSaveSystem()
 		);
 	}
 
-	SaveRecordData* saveRecord = m_gameContext.m_context->m_saveRecords;
-	for (LegoU32 i = 0; i < m_gameContext.m_context->m_saveRecordCount; i++, saveRecord++) {
-		SaveRecordList::Record* record = m_gameContext.m_saveSystem.GetSessionSave().AllocateRecord();
-		::memcpy(record->m_data, *saveRecord, sizeof(*saveRecord));
+	if (0 < m_gameContext.m_context->m_saveRecordCount) {
+		i = 0;
+		do {
+			SaveRecordList::Record* record = m_gameContext.m_saveSystem.GetSessionSave().AllocateRecord();
+			CopySaveRecord(
+				record->m_data,
+				m_gameContext.m_context->m_saveRecords[i],
+				sizeof(m_gameContext.m_context->m_saveRecords[i])
+			);
+			i++;
+		} while (i < m_gameContext.m_context->m_saveRecordCount);
 	}
 }
 
@@ -685,40 +709,37 @@ void MenuManager::Run()
 // FUNCTION: LEGORACERS 0x0042d730
 void MenuManager::PrepareRaceContext()
 {
+	LegoU32 saveIndex;
 	GolString string;
 	GolRenderDevice::MaterialColor materialColor;
 	GolRenderDevice::Light light;
 	GolModelRenderState rendererState;
-	LegoRacers::Context* context = m_gameContext.m_context;
 	ActiveRecordBuffer& selectedRecords = m_gameContext.m_saveSystem.GetActiveRecord();
+	LegoRacers::Context* context = m_gameContext.m_context;
 
 	if (context->m_raceMode == LegoRacers::Context::c_raceModeCircuit ||
 		context->m_raceMode == LegoRacers::Context::c_raceModeTimeRace) {
 		context->m_cheatFlags = 0;
 	}
 
-	for (LegoU32 saveIndex = 0; saveIndex < m_gameContext.m_saveSystem.GetSessionSave().GetRecordCount(); saveIndex++) {
+	for (saveIndex = 0; saveIndex < m_gameContext.m_saveSystem.GetSessionSave().GetRecordCount(); saveIndex++) {
 		SaveRecordList::Record* record = m_gameContext.m_saveSystem.GetSessionSave().GetRecord(saveIndex);
-		::memcpy(context->m_saveRecords[saveIndex], record->m_data, sizeof(context->m_saveRecords[saveIndex]));
+		CopySaveRecord(context->m_saveRecords[saveIndex], record->m_data, sizeof(context->m_saveRecords[saveIndex]));
 	}
-	context->m_saveRecordCount = m_gameContext.m_saveSystem.GetSessionSave().GetRecordCount();
+	SaveGame* session = &m_gameContext.m_saveSystem.GetSessionSave();
+	context->m_saveRecordCount = session->GetRecordCount();
+	m_gameContext.m_saveSystem.GetGameState().WriteToSaveGame(session);
+	::memcpy(&context->m_saveState, session->GetFileImage(), sizeof(context->m_saveState));
+	LegoU8& flags = context->m_flags;
+	flags |= LegoRacers::Context::c_flagSaveStateValid;
 
-	m_gameContext.m_saveSystem.GetGameState().WriteToSaveGame(&m_gameContext.m_saveSystem.GetSessionSave());
-	::memcpy(
-		&context->m_saveState,
-		m_gameContext.m_saveSystem.GetSessionSave().GetFileImage(),
-		sizeof(context->m_saveState)
-	);
-	context->m_flags |= LegoRacers::Context::c_flagSaveStateValid;
-
-	if (!selectedRecords.GetSelectedRecordCount()) {
+	if (!selectedRecords.m_selectedRecordCount) {
 		context->m_racerCount = 6;
 		context->m_raceMode = LegoRacers::Context::c_raceModeSingle;
-
 		g_randomTableIndex = (g_randomTableIndex + 1) & 0x3ff;
 		LegoU16 random = g_randomTable[g_randomTableIndex];
 		LegoS32 raceIndex = static_cast<LegoS32>(random) % 4;
-		RaceNameEntry* raceName = m_gameContext.m_circuitList.GetEntries()[0].GetRaceNameEntry(raceIndex);
+		RaceNameEntry* raceName = m_gameContext.m_circuitList.GetRaceNameEntry(0, raceIndex);
 
 		if (raceName) {
 			::memcpy(
@@ -745,20 +766,20 @@ void MenuManager::PrepareRaceContext()
 	}
 
 	LegoRacers::Context::PlayerSetupSlot* slots = context->m_playerSetupSlots;
-	if (context->m_racerCount > selectedRecords.GetSelectedRecordCount()) {
+	if (context->m_racerCount > selectedRecords.m_selectedRecordCount) {
 		CircuitDefinitionList::CircuitDefinition* circuitDefinition =
 			static_cast<CircuitDefinitionList::CircuitDefinition*>(
 				m_gameContext.m_circuitList.GetName(context->m_circuitName)
 			);
-		if (context->m_racerCount > circuitDefinition->GetDriverCount()) {
+		if (circuitDefinition->GetDriverCount() < context->m_racerCount) {
 			context->m_racerCount = circuitDefinition->GetDriverCount();
 		}
 
-		LegoRacers::Context::PlayerSetupSlot* defaultSlot = slots;
-		for (LegoU32 slotIndex = 0; slotIndex < context->m_racerCount; slotIndex++) {
+		LegoRacers::Context::PlayerSetupSlot* defaultSlot = context->m_playerSetupSlots;
+		for (saveIndex = 0; saveIndex < context->m_racerCount; saveIndex++) {
 			::memcpy(
 				defaultSlot->m_driverName,
-				circuitDefinition->GetDriverName(slotIndex),
+				circuitDefinition->GetDriverName(saveIndex),
 				sizeof(defaultSlot->m_driverName)
 			);
 			defaultSlot->m_chassisName[0] = '\0';
@@ -779,9 +800,11 @@ void MenuManager::PrepareRaceContext()
 	string.CopyFromBufSelection(emptyName, 14);
 
 	slots = context->m_playerSetupSlots;
-	context->m_playerCount = selectedRecords.GetSelectedRecordCount();
-	if (selectedRecords.GetSelectedRecordCount() > context->m_racerCount) {
-		context->m_racerCount = selectedRecords.GetSelectedRecordCount();
+	LegoU32 racerCount = context->m_racerCount;
+	LegoU32 selectedCount = selectedRecords.GetSelectedRecordCount();
+	context->m_playerCount = selectedCount;
+	if (selectedCount > racerCount) {
+		context->m_racerCount = selectedCount;
 	}
 
 	if (m_gameContext.m_carBuildModel.IsInitialized()) {
@@ -807,12 +830,10 @@ void MenuManager::PrepareRaceContext()
 	}
 
 	ReleasePartResources();
-	LoadPartResources(TRUE);
 
-	LegoRacers::Context::PlayerSetupSlot* slot = slots;
-	LegoRacers::Context::PlayerRecordState* recordState = context->m_playerRecordStates;
-	for (LegoU32 selectedIndex = 0; selectedIndex < selectedRecords.GetSelectedRecordCount(); selectedIndex++) {
-		SaveRecordList::Record* record = selectedRecords.GetSelectedRecord(selectedIndex);
+	LoadPartResources(TRUE);
+	for (saveIndex = 0; saveIndex < selectedRecords.GetSelectedRecordCount(); saveIndex++) {
+		SaveRecordList::Record* record = selectedRecords.GetSelectedRecord(saveIndex);
 
 		rendererState.ResetLighting();
 
@@ -837,37 +858,40 @@ void MenuManager::PrepareRaceContext()
 		rendererState.AddLight(&light);
 
 		record->GetName(&string);
-		string.CopyToString(slot->m_playerName);
+		string.CopyToString(slots->m_playerName);
 
-		BuildPlayerCarModel(record, slot, &rendererState);
-		BuildPlayerDriverModel(record, slot, &rendererState);
+		BuildPlayerCarModel(record, slots, &rendererState);
+		BuildPlayerDriverModel(record, slots, &rendererState);
+		LegoU32 recordSource = record->m_recordSource;
+		context->m_playerRecordStates[saveIndex].m_recordSource = recordSource;
+		LegoU32 recordSaveIndex = record->m_saveIndex;
+		context->m_playerRecordStates[saveIndex].m_saveIndex = recordSaveIndex;
+		LegoU32 recordId = record->m_recordId;
+		context->m_playerRecordStates[saveIndex].m_recordId = recordId;
+		record->GetCosmetics(&slots->m_cosmetics);
+		slots->m_slotState = 0;
 
-		recordState->m_recordSource = record->m_recordSource;
-		recordState->m_saveIndex = record->m_saveIndex;
-		recordState->m_recordId = record->m_recordId;
-
-		record->GetCosmetics(&slot->m_cosmetics);
-		slot->m_slotState = 0;
-
-		slot++;
-		recordState++;
+		slots++;
 	}
 
-	for (LegoU32 clearIndex = 0; clearIndex < 4; clearIndex++) {
-		context->m_bestLapTimes[clearIndex] = 0;
-		context->m_bestLapHolders[clearIndex] = 0;
-		context->m_bestRaceTimes[clearIndex] = 0;
-		context->m_bestRaceHolders[clearIndex] = 0;
+	for (saveIndex = 0; saveIndex < 4; saveIndex++) {
+		context->m_bestLapTimes[saveIndex] = 0;
+		context->m_bestLapHolders[saveIndex] = 0;
+		context->m_bestRaceTimes[saveIndex] = 0;
+		context->m_bestRaceHolders[saveIndex] = 0;
 	}
 
 	if (!selectedRecords.GetSelectedRecordCount()) {
-		context->m_playerCount = m_gameContext.m_inputBindings.GetInputManager()->GetJoystickCount();
+		context->m_playerCount = m_gameContext.m_inputBindings.m_inputManager->GetJoystickCount();
 	}
 
-	for (LegoU32 playerIndex = 0; playerIndex < context->m_playerCount; playerIndex++) {
-		LegoU32 entryIndex = m_gameContext.m_saveSystem.GetGameState().GetSelectedInputBindingEntryIndex(playerIndex);
+	for (saveIndex = 0; saveIndex < context->m_playerCount; saveIndex++) {
+		LegoU32 entryIndex = m_gameContext.m_saveSystem.GetGameState()
+								 .GetState()
+								 .m_inputBindings.m_players[saveIndex]
+								 .m_selectedEntryIndex;
 		m_gameContext.m_saveSystem.GetGameState()
-			.GetInputBindingEntry(playerIndex, entryIndex, &context->m_inputBindings[playerIndex]);
+			.GetInputBindingEntry(saveIndex, entryIndex, &context->m_inputBindings[saveIndex]);
 	}
 
 	if (!selectedRecords.GetSelectedRecordCount()) {
@@ -1019,17 +1043,19 @@ void MenuManager::BuildPlayerDriverModel(
 		}
 	}
 
+	LegoU32 count = materialCount;
 	GolExport* golExport = m_gameContext.m_context->m_golApp->GetGolExport();
-	GolD3DRenderDevice* renderer = golExport->GetDrawState()->m_currentRenderer;
+	GolCommonDrawState* drawState = golExport->GetDrawState();
+	GolD3DRenderDevice* renderer = drawState->m_currentRenderer;
 
 	p_slot->m_altMaterials = golExport->CreateMaterialList();
-	p_slot->m_altMaterials->Initialize(renderer, materialCount);
+	p_slot->m_altMaterials->Initialize(renderer, count);
 	p_slot->m_altTextures = golExport->CreateTextureList();
 	p_slot->m_altTextures->Initialize(renderer, textureCount);
 
 	textureCount = 0;
-	for (LegoU32 materialIndex = 0; materialIndex < materialCount; materialIndex++) {
-		GolMaterial* sourceMaterial = materialTable->GetMaterial(materialIndex);
+	for (materialCount = 0; materialCount < count; materialCount++) {
+		GolMaterial* sourceMaterial = materialTable->GetMaterial(materialCount);
 		sourceMaterial->CopyParamsTo(&params);
 
 		if (sourceMaterial->GetFlags() & GolMaterial::c_flagTextured) {
@@ -1045,9 +1071,9 @@ void MenuManager::BuildPlayerDriverModel(
 		}
 
 		params.m_flags &= ~GolMaterial::c_flagCreated;
-		GolMaterial* material = p_slot->m_altMaterials->GetItem(materialIndex);
+		GolMaterial* material = p_slot->m_altMaterials->GetItem(materialCount);
 		material->SetParams(renderer, params);
-		materialTable->SetEntry(materialIndex, material);
+		materialTable->SetEntry(materialCount, material);
 	}
 
 	entity.SetModel(p_slot->m_altModel, modelBuilder->GetBodySceneNode(&cosmetics), &modelParts, g_menuManagerMaxFloat);
@@ -1198,27 +1224,26 @@ LegoS32 MenuManager::CommitBestTimes()
 	m_gameContext.m_context->m_flags = flags & ~LegoRacers::Context::c_flagBestTimesPending;
 	LegoRacers::Context* context = m_gameContext.m_context;
 
-	GolString string;
 	LegoChar name[15];
 	undefined2 wideName[14];
-	LegoS32 result = FALSE;
+	GolString string;
+	GameState& gameState = m_gameContext.m_saveSystem.GetGameState();
 	LegoU32 raceIndex = 0;
-
+	LegoS32 result = FALSE;
 	for (LegoS32 i = 0; i < 4; i++) {
 		LegoBool32 hasRaceIndex = FALSE;
 
 		if (context->m_bestLapTimes[i]) {
-			raceIndex = m_gameContext.m_raceNames.GetEntryIndexByName(context->m_raceSlots[i].m_raceName);
 			hasRaceIndex = TRUE;
-
-			const LegoChar* sourceName = context->m_playerSetupSlots[context->m_bestLapHolders[i]].m_playerName;
+			raceIndex = m_gameContext.m_raceNames.GetEntryIndexByName(context->m_raceSlots[i].m_raceName);
+			LegoRacers::Context::PlayerSetupSlot* slot = &context->m_playerSetupSlots[context->m_bestLapHolders[i]];
+			const LegoChar* sourceName = slot->m_playerName;
 			::strncpy(name, sourceName, sizeof(name) - 1);
 			name[sizeof(name) - 1] = '\0';
 			GolString::CopyStringToBuf16(sourceName, wideName);
 			string.CopyFromBufSelection(wideName, sizeof(name) - 1);
 
-			if (m_gameContext.m_saveSystem.GetGameState()
-					.SetBestTime(raceIndex, 0, context->m_bestLapTimes[i], &string)) {
+			if (gameState.SetBestTime(raceIndex, 0, context->m_bestLapTimes[i], &string)) {
 				result = TRUE;
 			}
 		}
@@ -1228,14 +1253,14 @@ LegoS32 MenuManager::CommitBestTimes()
 				raceIndex = m_gameContext.m_raceNames.GetEntryIndexByName(context->m_raceSlots[i].m_raceName);
 			}
 
-			const LegoChar* sourceName = context->m_playerSetupSlots[context->m_bestRaceHolders[i]].m_playerName;
+			LegoRacers::Context::PlayerSetupSlot* slot = &context->m_playerSetupSlots[context->m_bestRaceHolders[i]];
+			const LegoChar* sourceName = slot->m_playerName;
 			::strncpy(name, sourceName, sizeof(name) - 1);
 			name[sizeof(name) - 1] = '\0';
 			GolString::CopyStringToBuf16(sourceName, wideName);
 			string.CopyFromBufSelection(wideName, sizeof(name) - 1);
 
-			if (m_gameContext.m_saveSystem.GetGameState()
-					.SetBestTime(raceIndex, 1, context->m_bestRaceTimes[i], &string)) {
+			if (gameState.SetBestTime(raceIndex, 1, context->m_bestRaceTimes[i], &string)) {
 				result = TRUE;
 			}
 		}

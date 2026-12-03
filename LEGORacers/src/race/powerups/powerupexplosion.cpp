@@ -3,11 +3,15 @@
 #include "core/gol.h"
 #include "decomp.h"
 #include "race/powerups/racepowerupmanager.h"
+#include "race/raceconstants.h"
 #include "render/golcommondrawstate.h"
 #include "render/gold3drenderdevice.h"
 #include "scene/golbillboard.h"
 
 DECOMP_SIZE_ASSERT(PowerupExplosion, 0x270)
+
+// GLOBAL: LEGORACERS 0x004b012c
+const LegoChar g_explodeName[] = "explode";
 
 // GLOBAL: LEGORACERS 0x004b0134
 static const LegoFloat g_explosionMaxDistanceSq = 250000.0f;
@@ -31,16 +35,16 @@ static const LegoFloat g_explosionInitialModelScale = 0.050000001f;
 static const LegoFloat g_explosionInitialGrowth = 0.050000001f;
 
 // GLOBAL: LEGORACERS 0x004b0150
-LegoFloat g_explosionImpulseScale = 80.0f;
+extern const LegoFloat g_explosionImpulseScale = 80.0f;
 
 // GLOBAL: LEGORACERS 0x004b0154
-LegoFloat g_explosionLaunchImpulse = 200.0f;
+extern const LegoFloat g_explosionLaunchImpulse = 200.0f;
 
 // GLOBAL: LEGORACERS 0x004b0158
 static const LegoFloat g_explosionMaxAlpha = 255.0f;
 
 // GLOBAL: LEGORACERS 0x004b015c
-LegoFloat g_explosionScarAlpha = 180.0f;
+extern const LegoFloat g_explosionScarAlpha = 180.0f;
 
 // GLOBAL: LEGORACERS 0x004b0160
 static const LegoFloat g_explosionPositionLimit = 2048.0f;
@@ -209,7 +213,7 @@ void PowerupExplosion::Spawn(const GolVec3* p_position, undefined4 p_leavesScar,
 		m_modelEntity.SetPosition(*p_position);
 	}
 
-	RaceDecalManager::Trail::Decal* scarDecal = &m_scarDecal;
+	DecalGeometry* scarDecal = &m_scarDecal;
 	GolVec3 position;
 	position.m_x = p_position->m_x;
 	position.m_y = p_position->m_y;
@@ -255,7 +259,7 @@ void PowerupExplosion::Spawn(const GolVec3* p_position, undefined4 p_leavesScar,
 
 	if (m_particleAnimation != NULL) {
 		position.m_z -= 5.0f;
-		m_particleAnimation->SpawnParticle("explode", &position, NULL, NULL);
+		m_particleAnimation->SpawnParticle(g_explodeName, &position, NULL, NULL);
 	}
 }
 
@@ -419,6 +423,7 @@ void PowerupExplosion::DrawTransparent(GolD3DRenderDevice* p_renderer)
 // FUNCTION: LEGORACERS 0x00421c00
 void PowerupExplosion::OnEvent(LegoEventQueue::CallbackData* p_data)
 {
+	GolVec3 impulse;
 	LegoU32 mode = m_blastMode;
 	if (!mode) {
 		return;
@@ -444,11 +449,12 @@ void PowerupExplosion::OnEvent(LegoEventQueue::CallbackData* p_data)
 		GolVec3 direction = physics->m_facingDirection;
 		racer->StartSpinOut();
 
-		GolVec3 impulse;
 		impulse.m_x = 0.0f;
 		impulse.m_y = 0.0f;
 		impulse.m_z = 0.0f;
-		physics->m_velocity = impulse;
+		physics->m_velocity.m_x = impulse.m_x;
+		physics->m_velocity.m_y = impulse.m_y;
+		physics->m_velocity.m_z = impulse.m_z;
 
 		LegoFloat amount;
 		LegoS32 duration = static_cast<LegoS32>(m_flashDurationMs);

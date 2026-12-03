@@ -3,7 +3,9 @@
 #include "golerror.h"
 #include "menu/menumanager.h"
 
-extern RaceModeRunner* g_raceModeRunner;
+// GLOBAL: LEGORACERS 0x004c4914
+RaceModeRunner* g_raceModeRunner = NULL;
+
 extern MenuManager* g_menuManager;
 
 // FUNCTION: LEGORACERS 0x0042b130
@@ -18,8 +20,10 @@ void RaceModeRunner::Run(LegoRacers::Context* p_context)
 	g_raceModeRunner->Run();
 	g_raceModeRunner->Shutdown();
 
+	RaceModeRunner* runner = g_raceModeRunner;
 	if (g_raceModeRunner) {
-		delete g_raceModeRunner;
+		g_raceModeRunner->~RaceModeRunner();
+		::operator delete(runner);
 	}
 }
 

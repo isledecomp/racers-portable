@@ -1,5 +1,6 @@
 #include "decomp.h"
 #include "golworldentity.h"
+#include "race/raceconstants.h"
 #include "race/racer/racer.h"
 #include "types.h"
 #include "util/collisioneventqueue.h"
@@ -92,7 +93,7 @@ void CollisionEventQueue::PruneBodyList()
 // FUNCTION: LEGORACERS 0x0043aaf0
 GolWorldEntity* CollisionEventQueue::GetEventEntity(Event* p_event)
 {
-	return &p_event->m_descriptor.m_target->m_ownerData->m_visuals.m_entityGroup;
+	return &p_event->m_descriptor.m_target->m_racer->m_visuals.m_entityGroup;
 }
 
 // FUNCTION: LEGORACERS 0x0043ab10

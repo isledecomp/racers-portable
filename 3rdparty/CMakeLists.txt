@@ -38,3 +38,8 @@ target_include_directories(indeo5
   PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg-indeo5/shim"
 )
 set_target_properties(indeo5 PROPERTIES C_STANDARD 99)
+if (NOT WIN32)
+  # The shim's ff_thread_once is pthread_once, which glibc before 2.34 keeps in libpthread.
+  find_package(Threads REQUIRED)
+  target_link_libraries(indeo5 PUBLIC Threads::Threads)
+endif()
