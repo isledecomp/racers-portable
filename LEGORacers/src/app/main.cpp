@@ -18,6 +18,7 @@
 #include "golerror.h"
 #include "types.h"
 
+#include <io.h>
 #include <miniwin/miniwinapp.h>
 #include <miniwin/touch.h>
 #include <objbase.h>
@@ -146,6 +147,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	// Portable arguments are consumed here; everything else is passed through to
 	// LegoRacers::ParseArguments untouched.
 	bool rendererFromCli = false;
+	bool pathFromCli = false;
 	g_commandLine[0] = '\0';
 	for (int i = 1; i < argc; i++) {
 		if (SDL_strcmp(argv[i], "--help") == 0) {
@@ -204,6 +206,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 #endif
 		}
 		if (SDL_strcmp(argv[i], "--path") == 0 && i + 1 < argc) {
+			pathFromCli = true;
 #if defined(__EMSCRIPTEN__)
 			// Web data lives at a fixed mount (/racers), resolved by basename regardless of cwd;
 			// nothing to chdir into, so ignore it.
@@ -224,6 +227,19 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 		}
 		SDL_strlcat(g_commandLine, argv[i], sizeof(g_commandLine));
 	}
+
+#ifndef __EMSCRIPTEN__
+	if (!pathFromCli && _access("lego.jam", 0) != 0) {
+		const char* basePath = SDL_GetBasePath();
+		if (basePath) {
+#ifdef _WIN32
+			_chdir(basePath);
+#else
+			chdir(basePath);
+#endif
+		}
+	}
+#endif
 
 #ifdef __EMSCRIPTEN__
 	// The browser cannot be forced into true fullscreen without a user gesture, and the game
