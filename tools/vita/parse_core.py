@@ -49,6 +49,36 @@ def parse(data):
     return notes, segments
 
 
+def parse_modules(note):
+    """MODULE_INFO: records of uid, 0x1c bytes, name[32], 8 bytes, segment count, then
+    20-byte segments (?, attributes, vaddr, size, align) and 20 trailing bytes."""
+    modules = []
+    _, count = struct.unpack_from("<II", note, 0)
+    o = 12
+    for _ in range(count):
+        if o + 0x50 > len(note):
+            break
+        name = note[o + 0x20 : o + 0x40].rstrip(b"\0").decode("latin-1")
+        segcount = struct.unpack_from("<I", note, o + 0x48)[0]
+        segs = []
+        p = o + 0x4c
+        for _ in range(min(segcount, 4)):
+            _, attr, vaddr, size, _ = struct.unpack_from("<5I", note, p)
+            segs.append((attr, vaddr, size))
+            p += 20
+        modules.append((name, segs))
+        o = p + 20
+    return modules
+
+
+def module_for(modules, addr):
+    for name, segs in modules:
+        for attr, vaddr, size in segs:
+            if vaddr <= addr < vaddr + size:
+                return name, vaddr
+    return None, 0
+
+
 def elf_text_range(elf):
     out = subprocess.run(["arm-vita-eabi-readelf", "-l", elf], capture_output=True, text=True).stdout
     for line in out.splitlines():
@@ -75,6 +105,19 @@ def main():
     elf = sys.argv[2] if len(sys.argv) > 2 else DEFAULT_ELF
     notes, segments = parse(read_dump(sys.argv[1]))
     lo, hi = elf_text_range(elf) if os.path.exists(elf) else (0, 0)
+    modules = parse_modules(notes["MODULE_INFO"]) if "MODULE_INFO" in notes else []
+    # The game module may be loaded at a different base than the ELF's link address:
+    # addresses are shifted by that delta before symbolizing.
+    delta = 0
+    for name, segs in modules:
+        if segs and name.lower().startswith(("eboot", "legoracer", "lego")):
+            delta = segs[0][1] - lo if lo else 0
+    print("modules:")
+    for name, segs in modules:
+        print("  " + name.ljust(24) + " ".join(f"{v:08x}+{z:x}" for _, v, z in segs))
+    if delta:
+        print(f"game module base {lo + delta:08x}, ELF link {lo:08x}: delta {delta:+#x}")
+    lo, hi = lo + delta, hi + delta
 
     ti = notes["THREAD_INFO"]
     _, count, rec = struct.unpack_from("<3I", ti, 0)
@@ -109,10 +152,13 @@ def main():
                 hits = [(sp + 4 * i, w) for i, w in enumerate(words) if lo <= w < hi]
                 scans[uid] = hits[:40]
                 want.update(w for _, w in hits[:40])
-    syms = symbolize(elf, sorted(want)) if lo else {}
+    syms = symbolize(elf, sorted(a - delta for a in want)) if lo else {}
 
     def fmt(a):
-        return f"{a:08x} {syms.get(a, '')}".rstrip()
+        if lo <= a < hi:
+            return f"{a:08x} {syms.get(a - delta, '')}".rstrip()
+        name, base = module_for(modules, a)
+        return f"{a:08x} [{name}+{a - base:#x}]" if name else f"{a:08x}"
 
     for uid, regs in records:
         name, base, size = threads.get(uid, ("?", 0, 0))

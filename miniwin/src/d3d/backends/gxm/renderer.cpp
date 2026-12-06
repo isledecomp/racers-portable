@@ -801,6 +801,12 @@ MiniwinGxmBackend::~MiniwinGxmBackend()
 	SDL_free(m_contextHostMem);
 	MiniwinGxm_PoolDestroy();
 	MiniwinGxm_ReleaseShaders();
+	// Leaving GXM initialised at process exit crashed inside the GPU driver (SceGpuEs4User)
+	// during newlib's exit cleanup; the backend is the only GXM user, so terminate here.
+	if (g_gxmInitialized) {
+		sceGxmTerminate();
+		g_gxmInitialized = false;
+	}
 }
 
 // --- Textures ---

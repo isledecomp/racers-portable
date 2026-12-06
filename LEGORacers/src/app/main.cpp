@@ -207,6 +207,26 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	bool rendererFromCli = false;
 	bool pathFromCli = false;
 	g_commandLine[0] = '\0';
+#ifdef __vita__
+	// No command line on the Vita: RACERS_ARGS in env.txt supplies one, e.g.
+	// "--scale stretch -novideo" (space separated, no quoting).
+	static char vitaArgsStorage[512];
+	static char* vitaArgv[32];
+	if (const char* extra = SDL_getenv("RACERS_ARGS")) {
+		int count = 0;
+		char* save = nullptr;
+		vitaArgv[count++] = argv[0];
+		SDL_strlcpy(vitaArgsStorage, extra, sizeof(vitaArgsStorage));
+		for (char* token = SDL_strtok_r(vitaArgsStorage, " ", &save); token && count < 31;
+			 token = SDL_strtok_r(nullptr, " ", &save)) {
+			vitaArgv[count++] = token;
+		}
+		vitaArgv[count] = nullptr;
+		argv = vitaArgv;
+		argc = count;
+		SDL_Log("args from env.txt: %s", SDL_getenv("RACERS_ARGS"));
+	}
+#endif
 	for (int i = 1; i < argc; i++) {
 		if (SDL_strcmp(argv[i], "--help") == 0) {
 			DisplayArgumentHelp();
