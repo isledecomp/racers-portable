@@ -183,6 +183,9 @@ private:
 	int m_sceneW = 0;
 	int m_sceneH = 0;
 	int m_sceneStride = 0;
+	// Hardware anti-aliasing for the scene target (the display pass never multisamples).
+	// Tile-based rendering makes 4x nearly free in fill; it costs a 4x depth buffer only.
+	SceGxmMultisampleMode m_sceneMsaa = SCE_GXM_MULTISAMPLE_4X;
 
 	// Shaders
 	const SceGxmProgram* m_vertexGxp = nullptr;
@@ -274,6 +277,14 @@ bool MiniwinGxmBackend::Init(SDL_Window* p_window)
 		return false;
 	}
 
+	// RACERS_GXM_MSAA=0|2|4 (default 4) selects the scene anti-aliasing level.
+	if (const char* msaaEnv = getenv("RACERS_GXM_MSAA")) {
+		int samples = SDL_atoi(msaaEnv);
+		m_sceneMsaa = samples >= 4 ? SCE_GXM_MULTISAMPLE_4X
+					   : samples == 2 ? SCE_GXM_MULTISAMPLE_2X
+									  : SCE_GXM_MULTISAMPLE_NONE;
+	}
+
 	if (!InitContext() || !InitDisplay() || !InitShaders() || !InitFrameSlots()) {
 		return false;
 	}
@@ -294,9 +305,12 @@ bool MiniwinGxmBackend::Init(SDL_Window* p_window)
 
 	SDL_LogInfo(
 		LOG_CATEGORY_MINIWIN,
-		"GXM renderer: %dx%d display, %dx%d scene, logical %dx%d",
+		"GXM renderer: %dx%d display, %dx%d scene (%dx MSAA), logical %dx%d",
 		GXM_DISPLAY_WIDTH,
 		GXM_DISPLAY_HEIGHT,
+		m_sceneW,
+		m_sceneH,
+		m_sceneMsaa == SCE_GXM_MULTISAMPLE_4X ? 4 : m_sceneMsaa == SCE_GXM_MULTISAMPLE_2X ? 2 : 1,
 		m_sceneW,
 		m_sceneH,
 		m_width,
@@ -579,11 +593,14 @@ bool MiniwinGxmBackend::EnsureSceneTarget(int p_width, int p_height)
 	}
 	memset(m_sceneColor, 0, colorSize);
 
+	// With multisampling the color surface stays at pixel resolution: the tile unit resolves
+	// the samples as it writes them out. Only the depth buffer is allocated per sample.
 	int err = sceGxmColorSurfaceInit(
 		&m_sceneSurface,
 		SCE_GXM_COLOR_FORMAT_A8B8G8R8,
 		SCE_GXM_COLOR_SURFACE_LINEAR,
-		SCE_GXM_COLOR_SURFACE_SCALE_NONE,
+		m_sceneMsaa == SCE_GXM_MULTISAMPLE_NONE ? SCE_GXM_COLOR_SURFACE_SCALE_NONE
+												: SCE_GXM_COLOR_SURFACE_SCALE_MSAA_DOWNSCALE,
 		SCE_GXM_OUTPUT_REGISTER_SIZE_32BIT,
 		p_width,
 		p_height,
@@ -597,6 +614,13 @@ bool MiniwinGxmBackend::EnsureSceneTarget(int p_width, int p_height)
 
 	unsigned int alignedW = GXM_ALIGN(p_width, SCE_GXM_TILE_SIZEX);
 	unsigned int alignedH = GXM_ALIGN(p_height, SCE_GXM_TILE_SIZEY);
+	if (m_sceneMsaa == SCE_GXM_MULTISAMPLE_4X) {
+		alignedW *= 2;
+		alignedH *= 2;
+	}
+	else if (m_sceneMsaa == SCE_GXM_MULTISAMPLE_2X) {
+		alignedW *= 2;
+	}
 	m_sceneDepth = MiniwinGxm_MemAlloc(
 		SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE,
 		4 * alignedW * alignedH,
@@ -626,7 +650,7 @@ bool MiniwinGxmBackend::EnsureSceneTarget(int p_width, int p_height)
 	params.width = p_width;
 	params.height = p_height;
 	params.scenesPerFrame = 1;
-	params.multisampleMode = SCE_GXM_MULTISAMPLE_NONE;
+	params.multisampleMode = (uint16_t) m_sceneMsaa;
 	params.driverMemBlock = -1;
 	err = sceGxmCreateRenderTarget(&params, &m_sceneTarget);
 	if (err < 0) {
@@ -1041,15 +1065,16 @@ SceGxmBlendFactor MiniwinGxmBackend::BlendFactor(D3DBLEND p_blend, bool p_alphaC
 	}
 }
 
-// Blend state and color mask are baked into GXM fragment programs at patch time, so one
-// program is patched (once) per combination the game uses.
+// Blend state, color mask and the target's multisample mode are baked into GXM fragment
+// programs at patch time, so one program is patched (once) per combination the game uses.
 SceGxmFragmentProgram* MiniwinGxmBackend::GetFragmentProgram(
 	const MiniwinRasterState& p_state,
 	bool p_textured,
 	bool p_colorWrite
 )
 {
-	Uint32 key = (p_textured ? 1u : 0u) | (p_colorWrite ? 2u : 0u);
+	SceGxmMultisampleMode msaa = m_inPresent ? SCE_GXM_MULTISAMPLE_NONE : m_sceneMsaa;
+	Uint32 key = (p_textured ? 1u : 0u) | (p_colorWrite ? 2u : 0u) | ((Uint32) msaa << 24);
 	if (p_state.alphaBlend) {
 		key |= 4u | ((Uint32) p_state.srcBlend << 8) | ((Uint32) p_state.destBlend << 16);
 	}
@@ -1085,7 +1110,7 @@ SceGxmFragmentProgram* MiniwinGxmBackend::GetFragmentProgram(
 		m_patcher,
 		variant.m_id,
 		SCE_GXM_OUTPUT_REGISTER_FORMAT_UCHAR4,
-		SCE_GXM_MULTISAMPLE_NONE,
+		msaa,
 		&blend,
 		m_vertexGxp,
 		&program
