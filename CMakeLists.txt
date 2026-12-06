@@ -2,6 +2,17 @@ cmake_minimum_required(VERSION 3.25...4.2 FATAL_ERROR)
 
 project(racers-portable LANGUAGES CXX C VERSION 0.1)
 
+if (VITA)
+  # arm-vita-eabi-gcc defaults to AAPCS short enums (sizeof(enum) 1 or 2 when the values
+  # fit); MSVC and every other target the decomp runs on use 4 bytes. Struct layouts the
+  # game depends on, and the miniwin ABI, need the same choice everywhere, SDL included.
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fno-short-enums")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-short-enums")
+  # The SDK's prebuilt libraries carry the variable-size tag; nothing crosses that
+  # boundary inside a struct, so the per-object linker warning is noise.
+  set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -Wl,--no-enum-size-warning")
+endif()
+
 if (CMAKE_VERSION VERSION_GREATER_EQUAL "4.5")
   cmake_diagnostic(DEMOTE CMD_NON_TARGET_DIRECTIVE WARN)
 endif()
@@ -230,6 +241,7 @@ if (RACERS_BUILD_APP)
     # PlayStation Vita: build a .vpk from the executable (vitasdk's vita.cmake helpers),
     # mirroring isle-portable. UNSAFE lets the app use extended memory and the GPU driver.
     include("${VITASDK}/share/vita.cmake" REQUIRED)
+    target_link_libraries(legoracers PRIVATE ScePower_stub)
     set(RACERS_VITA_TITLEID "LEGORACER" CACHE STRING "Vita title id (9 characters)")
     set(RACERS_VITA_VERSION "01.00" CACHE STRING "Vita app version (XX.YY)")
     # vita_create_self resolves a target to <bindir>/<target name>, so the ELF must carry

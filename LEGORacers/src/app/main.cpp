@@ -121,7 +121,12 @@ static void DisableBrowserFullscreenExit()
 #endif
 
 #ifdef __vita__
+#include <psp2/power.h>
 #include <stdio.h>
+
+// newlib's Vita heap defaults to 32 MiB; the game keeps the JAM archive, decoded textures
+// and a demuxed video in memory at once.
+extern "C" unsigned int _newlib_heap_size_user = 128 * 1024 * 1024;
 
 // [library:config] The Vita has no console: mirror SDL's log into a file next to the
 // game data so a failed launch can be diagnosed from the memory card.
@@ -164,6 +169,13 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 			SDL_ResetLogPriorities();
 		}
 	}
+	// Stock clocks are 333/222/111 MHz (CPU/bus/GPU); an overclock plugin would show here.
+	SDL_Log(
+		"Vita clocks: cpu %d MHz, bus %d MHz, gpu %d MHz",
+		scePowerGetArmClockFrequency(),
+		scePowerGetBusClockFrequency(),
+		scePowerGetGpuClockFrequency()
+	);
 #endif
 
 	// The game thread owns the GL context; without async dispatch, macOS CGL context
