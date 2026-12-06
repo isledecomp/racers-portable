@@ -12,6 +12,9 @@
 #include "video/avireader.h"
 
 #include <SDL3/SDL.h>
+#ifdef __vita__
+#include <malloc.h>
+#endif
 #include <indeo5dec.h>
 #include <miniwin/miniwinapp.h>
 #include <miniwin/touch.h>
@@ -247,14 +250,19 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 			statWaitNs += t3 - t2;
 			statPresentNs += t4 - t3;
 			if (++statFrames == 30) {
+				unsigned heapKiB = 0;
+#ifdef __vita__
+				heapKiB = (unsigned) (mallinfo().uordblks / 1024);
+#endif
 				SDL_Log(
-					"VideoPlayer: %s avg ms/frame: decode %.1f convert %.1f wait %.1f present %.1f (budget %.1f)",
+					"VideoPlayer: %s avg ms/frame: decode %.1f convert %.1f wait %.1f present %.1f (budget %.1f), heap %u KiB",
 					p_filename,
 					statDecodeNs / 30.0e6,
 					statConvertNs / 30.0e6,
 					statWaitNs / 30.0e6,
 					statPresentNs / 30.0e6,
-					frameDurationNs / 1.0e6
+					frameDurationNs / 1.0e6,
+					heapKiB
 				);
 				statDecodeNs = statConvertNs = statWaitNs = statPresentNs = 0;
 				statFrames = 0;
@@ -294,6 +302,7 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 			else if (
 				p_abortableOnKey && ((event.type == SDL_EVENT_KEY_DOWN && !IsModifierKey(event.key.key)) ||
 									 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
+									 event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
 									 // Touch: SDL's touch->mouse synthesis is disabled, so taps skip movies
 									 // via their finger events (direct touchscreens only — a trackpad rest
 									 // must not skip).
