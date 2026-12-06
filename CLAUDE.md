@@ -10,6 +10,13 @@ Cross-platform port (SDL3) of the [LEGO Racers decompilation](https://github.com
 - All platform work lives in `miniwin/` (DirectDraw/D3D6-IM, DirectSound, DirectInput 5 and a small Win32 surface over SDL3 + miniaudio) and `3rdparty/` (vendored FFmpeg n4.4.4 Indeo 5 decoder behind a minimal shim; `Indeo5_Open/Decode/Close`).
 - `clang-format` everything you touch (CI-enforced; the vendored FFmpeg sources under `3rdparty/ffmpeg-indeo5/` except the wrapper are exempt and must stay byte-unmodified).
 
+## Vita port documentation
+
+`docs/vita-port/devlog/` holds dated development logs (symptom → cause → fix → lesson, with
+numbers from the device). Add to them after every hardware milestone or hard-won fix; they are
+written for other Vita porting projects. `tools/vita/` has the FTP deploy script and the crash
+dump decoder; `tools/data/isextract.py` extracts the game data from the PC CD's InstallShield cab.
+
 ## Building
 
 ```bash
