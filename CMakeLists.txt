@@ -63,10 +63,11 @@ option(RACERS_WERROR "Treat warnings as errors" OFF)
 option(ENABLE_CLANG_TIDY "Enable clang-tidy")
 option(DOWNLOAD_DEPENDENCIES "Download dependencies" ON)
 set(RACERS_EMSCRIPTEN_HOST "" CACHE STRING "Host URL for Emscripten data streaming (e.g., https://example.com)")
-cmake_dependent_option(BUILD_SHARED_LIBS "Build goldp as a shared library" ON "NOT EMSCRIPTEN" OFF)
+# Vita homebrew links statically (no shared-library loader for app code), like isle-portable.
+cmake_dependent_option(BUILD_SHARED_LIBS "Build goldp as a shared library" ON "NOT EMSCRIPTEN;NOT VITA" OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" CACHE PATH "Directory where to put executables and dll")
 
-if (NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE)
+if (NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE AND NOT VITA)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
@@ -146,8 +147,9 @@ list(REMOVE_ITEM LEGORACERS_SOURCES "${CMAKE_SOURCE_DIR}/LEGORacers/src/app/guid
 # compiled only into legoracers (with both BUILDING_* defines, see below) and goldp omits it,
 # resolving those symbols at the final link. The GolImport search-path round-trip that assumes
 # two separate globals is a no-op in racers (search paths are only ever populated by that
-# round-trip and start empty), so a single shared common/ is safe.
-if (EMSCRIPTEN)
+# round-trip and start empty), so a single shared common/ is safe. The same applies to any
+# static build (Vita, or BUILD_SHARED_LIBS=OFF on desktop): one binary, one common/ copy.
+if (NOT BUILD_SHARED_LIBS)
   add_library(goldp ${GOLDP_SOURCES})
 else()
   add_library(goldp ${GOLDP_SOURCES} ${COMMON_SOURCES})
@@ -189,6 +191,12 @@ if (RACERS_BUILD_APP)
   if (CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
     target_compile_options(legoracers PRIVATE -include "${CMAKE_SOURCE_DIR}/util/compat.h")
     target_compile_options(goldp PRIVATE -include "${CMAKE_SOURCE_DIR}/util/compat.h")
+    # The decomp was built with MSVC on x86, where plain `char` is signed; LegoS8 and
+    # route/collision data depend on it. GCC on most ARM targets (Linux aarch64/armhf)
+    # defaults to unsigned char, which silently corrupts that data; vitasdk's GCC happens
+    # to default to signed, so this only makes it explicit there. No-op on x86 and macOS.
+    target_compile_options(legoracers PRIVATE -fsigned-char)
+    target_compile_options(goldp PRIVATE -fsigned-char)
   endif()
   if (WIN32)
     target_sources(legoracers PRIVATE LEGORacers/racers.rc)
@@ -196,21 +204,49 @@ if (RACERS_BUILD_APP)
   endif()
   set_property(TARGET legoracers PROPERTY OUTPUT_NAME "LEGORacers")
 
+  if (NOT BUILD_SHARED_LIBS)
+    # common/ is compiled only here in static builds (goldp omits it — see the goldp note).
+    # Define BUILDING_GOL alongside BUILDING_LEGORACERS so the single shared common/ copy
+    # contains every symbol both sides need (SetGolImport + CreateGolImport,
+    # GolStream::ClearSearchPaths, ...). No app/dll source branches on BUILDING_GOL and no
+    # common/ class puts a member or vtable behind it, so class layouts are unchanged.
+    # RACERS_STATIC_GOLDP marks the single-binary layout for the few exe-side functions
+    # that GolDP also defines (see LEGORacers/src/model/goltexturelist.cpp).
+    target_compile_definitions(legoracers PRIVATE BUILDING_GOL RACERS_STATIC_GOLDP)
+  endif()
+
   if (EMSCRIPTEN)
     # Web build: stream game data (WASMFS fetch) + persist saves (OPFS), emit an HTML shell
     # (shell.html -- it also maps the URL query string into argv so launch options can be
     # exercised from the address bar), and define the streamed-data host.
     target_sources(legoracers PRIVATE LEGORacers/emscripten/filesystem.cpp)
-    # common/ is compiled only here on the web (goldp omits it — see the goldp note). Define
-    # BUILDING_GOL alongside BUILDING_LEGORACERS so the single shared common/ copy contains
-    # every symbol both sides need (SetGolImport + CreateGolImport, GolStream::ClearSearchPaths,
-    # ...). No app/dll source branches on BUILDING_GOL and no common/ class puts a member or
-    # vtable behind it, so class layouts are unchanged.
-    target_compile_definitions(legoracers PRIVATE BUILDING_GOL)
     target_compile_definitions(legoracers PRIVATE "RACERS_EMSCRIPTEN_HOST=\"${RACERS_EMSCRIPTEN_HOST}\"")
     set_property(TARGET legoracers PROPERTY SUFFIX ".html")
     target_link_options(legoracers PRIVATE "SHELL:--shell-file ${CMAKE_SOURCE_DIR}/LEGORacers/emscripten/shell.html")
     set_property(TARGET legoracers APPEND PROPERTY LINK_DEPENDS "${CMAKE_SOURCE_DIR}/LEGORacers/emscripten/shell.html")
+  endif()
+
+  if (VITA)
+    # PlayStation Vita: build a .vpk from the executable (vitasdk's vita.cmake helpers),
+    # mirroring isle-portable. UNSAFE lets the app use extended memory and the GPU driver.
+    include("${VITASDK}/share/vita.cmake" REQUIRED)
+    set(RACERS_VITA_TITLEID "LEGORACER" CACHE STRING "Vita title id (9 characters)")
+    set(RACERS_VITA_VERSION "01.00" CACHE STRING "Vita app version (XX.YY)")
+    # vita_create_self resolves a target to <bindir>/<target name>, so the ELF must carry
+    # the target's name here (the packaged file is eboot.bin anyway).
+    set_property(TARGET legoracers PROPERTY OUTPUT_NAME "legoracers")
+    vita_create_self(LEGORacers.self legoracers UNSAFE)
+    set(RACERS_VITA_SCE_SYS_FILES)
+    file(GLOB_RECURSE RACERS_VITA_SCE_SYS_SRC "${PROJECT_SOURCE_DIR}/packaging/vita/sce_sys/*")
+    foreach(FILE ${RACERS_VITA_SCE_SYS_SRC})
+      file(RELATIVE_PATH REL_FILE "${PROJECT_SOURCE_DIR}/packaging/vita/" "${FILE}")
+      list(APPEND RACERS_VITA_SCE_SYS_FILES FILE "${FILE}" "${REL_FILE}")
+    endforeach()
+    vita_create_vpk(LEGORacers.vpk ${RACERS_VITA_TITLEID} LEGORacers.self
+      VERSION ${RACERS_VITA_VERSION}
+      NAME "LEGO Racers"
+      ${RACERS_VITA_SCE_SYS_FILES}
+    )
   endif()
 endif()
 

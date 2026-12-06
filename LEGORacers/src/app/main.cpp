@@ -120,8 +120,30 @@ static void DisableBrowserFullscreenExit()
 }
 #endif
 
+#ifdef __vita__
+#include <stdio.h>
+
+// [library:config] The Vita has no console: mirror SDL's log into a file next to the
+// game data so a failed launch can be diagnosed from the memory card.
+static void VitaLogToFile(void* p_userdata, int p_category, SDL_LogPriority p_priority, const char* p_message)
+{
+	FILE* log = (FILE*) p_userdata;
+	if (log) {
+		fprintf(log, "[%d] %s\n", (int) p_priority, p_message);
+		fflush(log);
+	}
+}
+#endif
+
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 {
+#ifdef __vita__
+	// Game data and the log live at ux0:data/racers/ (created here so the location
+	// exists on the card after a first launch, even without the data files).
+	SDL_CreateDirectory("ux0:data/racers");
+	SDL_SetLogOutputFunction(VitaLogToFile, fopen("ux0:data/racers/racers.log", "w"));
+#endif
+
 	// The game thread owns the GL context; without async dispatch, macOS CGL context
 	// updates block the swapping thread until the main thread runs, which shows up as
 	// random multi-hundred-ms frame stalls.
@@ -230,7 +252,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 
 #ifndef __EMSCRIPTEN__
 	if (!pathFromCli && _access("lego.jam", 0) != 0) {
+#ifdef __vita__
+		// app0: holds only the eboot; the user copies the game files to the data folder.
+		const char* basePath = "ux0:data/racers/";
+#else
 		const char* basePath = SDL_GetBasePath();
+#endif
 		if (basePath) {
 #ifdef _WIN32
 			_chdir(basePath);

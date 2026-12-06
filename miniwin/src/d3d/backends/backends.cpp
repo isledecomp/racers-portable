@@ -23,6 +23,9 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
+#ifdef __vita__
+#include <psp2/appmgr.h>
+#endif
 
 // --- Selection config ---
 
@@ -574,6 +577,11 @@ void MiniwinBackend_Relaunch(MiniwinBackendId p_backend)
 		(void) argv;
 #elif defined(_WIN32)
 		_execv(exe, argv);
+#elif defined(__vita__)
+		// No process re-exec on the Vita: the app manager reloads this app's eboot with the
+		// rebuilt argument list (argv[0] is implicit; module_start receives the rest).
+		(void) exe;
+		sceAppMgrLoadExec("app0:eboot.bin", argv + 1, nullptr);
 #else
 		execv(exe, argv);
 #endif
