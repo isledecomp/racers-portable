@@ -169,7 +169,9 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 			SDL_ResetLogPriorities();
 		}
 	}
-	// Stock clocks are 333/222/111 MHz (CPU/bus/GPU); an overclock plugin would show here.
+	// Stock clocks are 333/222/111 MHz (CPU/bus/GPU). Homebrew starts with the GPU at its
+	// idle 41 MHz; ask for the stock 111 MHz retail games run at (not an overclock).
+	scePowerSetGpuClockFrequency(111);
 	SDL_Log(
 		"Vita clocks: cpu %d MHz, bus %d MHz, gpu %d MHz",
 		scePowerGetArmClockFrequency(),
