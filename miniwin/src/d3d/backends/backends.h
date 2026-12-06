@@ -41,6 +41,13 @@ Uint32 MiniwinSdlGpu_PrepareWindowFlags();
 MiniwinRenderBackend* MiniwinSdlGpu_Create(SDL_Window* p_window, int p_width, int p_height);
 #endif
 
+#ifdef USE_GXM
+// PlayStation Vita: the only backend compiled there, so always available.
+bool MiniwinGxm_Available();
+Uint32 MiniwinGxm_PrepareWindowFlags();
+MiniwinRenderBackend* MiniwinGxm_Create(SDL_Window* p_window, int p_width, int p_height);
+#endif
+
 #ifdef USE_OPENGLES3
 // OpenGL ES 3 / WebGL2. Reached through SDL_GL_GetProcAddress like the GL3 backend; a
 // GL context can't be probed before a window exists, so Available reports true and

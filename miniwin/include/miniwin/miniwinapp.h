@@ -73,6 +73,7 @@ enum MiniwinBackendId {
 	MINIWIN_BACKEND_SDLGPU = 0,
 	MINIWIN_BACKEND_OPENGL3 = 1,
 	MINIWIN_BACKEND_OPENGLES3 = 2,
+	MINIWIN_BACKEND_GXM = 3, // PlayStation Vita
 };
 void MiniwinSetBackend(MiniwinBackendId p_backend);
 MiniwinBackendId MiniwinGetBackend();

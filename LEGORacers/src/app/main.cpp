@@ -142,6 +142,23 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	// exists on the card after a first launch, even without the data files).
 	SDL_CreateDirectory("ux0:data/racers");
 	SDL_SetLogOutputFunction(VitaLogToFile, fopen("ux0:data/racers/racers.log", "w"));
+	// No shell to set environment variables on the Vita: KEY=VALUE lines in
+	// ux0:data/racers/env.txt seed the RACERS_* testing aids (see CLAUDE.md).
+	if (FILE* env = fopen("ux0:data/racers/env.txt", "r")) {
+		char line[512];
+		while (fgets(line, sizeof(line), env)) {
+			char* eq = strchr(line, '=');
+			if (!eq || line[0] == '#') {
+				continue;
+			}
+			*eq = '\0';
+			char* value = eq + 1;
+			value[strcspn(value, "\r\n")] = '\0';
+			SDL_setenv_unsafe(line, value, 1);
+			SDL_Log("env: %s=%s", line, value);
+		}
+		fclose(env);
+	}
 #endif
 
 	// The game thread owns the GL context; without async dispatch, macOS CGL context

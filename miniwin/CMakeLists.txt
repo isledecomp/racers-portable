@@ -54,6 +54,21 @@ if(EMSCRIPTEN)
   list(REMOVE_ITEM GRAPHICS_BACKENDS USE_SDL_GPU)
 endif()
 
+# PlayStation Vita: SDL_GPU has no backend there either; the native GXM backend is the
+# only one. Shaders are Cg compiled on the device the first time (libshacccg.suprx) and
+# cached on the memory card; SceShaccCg is linked weakly so the app loads without it.
+if(VITA)
+  list(REMOVE_ITEM GRAPHICS_BACKENDS USE_SDL_GPU)
+  list(APPEND GRAPHICS_BACKENDS USE_GXM)
+  target_sources(miniwin PRIVATE
+    src/d3d/backends/gxm/renderer.cpp
+    src/d3d/backends/gxm/gxm_memory.cpp
+    src/d3d/backends/gxm/gxm_shaders.cpp
+    src/d3d/backends/gxm/tlsf.c
+  )
+  target_link_libraries(miniwin PRIVATE SceGxm_stub SceDisplay_stub SceSysmodule_stub SceShaccCg_stub_weak)
+endif()
+
 if(USE_SDL_GPU IN_LIST GRAPHICS_BACKENDS)
   target_sources(miniwin PRIVATE src/d3d/backends/sdlgpu/renderer.cpp)
 endif()
