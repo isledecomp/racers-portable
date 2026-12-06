@@ -195,6 +195,11 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 	Uint64 frameDurationNs = reader.GetFrameDurationUs() * 1000ull;
 	bool aborted = false;
 
+	// RACERS_GL_STATS=1: per-stage cost every 30 decoded frames (decode / convert / present).
+	static const bool stats = SDL_getenv("RACERS_GL_STATS") != NULL;
+	Uint64 statDecodeNs = 0, statConvertNs = 0, statPresentNs = 0, statWaitNs = 0;
+	Uint32 statFrames = 0;
+
 	const uint8_t* data;
 	size_t size;
 	AviReader::ChunkType type;
@@ -212,12 +217,15 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 		}
 
 		Indeo5Frame frame;
+		Uint64 t0 = stats ? SDL_GetTicksNS() : 0;
 		if (Indeo5_Decode(decoder, data, size, &frame) != 1) {
 			frameIndex++;
 			continue;
 		}
+		Uint64 t1 = stats ? SDL_GetTicksNS() : 0;
 
 		ConvertFrameToRgba(frame, g_video->m_rgba);
+		Uint64 t2 = stats ? SDL_GetTicksNS() : 0;
 
 		// Pace against the wall clock from the first presented frame.
 		if (!startNs) {
@@ -230,7 +238,28 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 		}
 		frameIndex++;
 
+		Uint64 t3 = stats ? SDL_GetTicksNS() : 0;
 		MiniwinBackend_PresentVideoFrame(g_video->m_window, g_video->m_rgba, width, height);
+		if (stats) {
+			Uint64 t4 = SDL_GetTicksNS();
+			statDecodeNs += t1 - t0;
+			statConvertNs += t2 - t1;
+			statWaitNs += t3 - t2;
+			statPresentNs += t4 - t3;
+			if (++statFrames == 30) {
+				SDL_Log(
+					"VideoPlayer: %s avg ms/frame: decode %.1f convert %.1f wait %.1f present %.1f (budget %.1f)",
+					p_filename,
+					statDecodeNs / 30.0e6,
+					statConvertNs / 30.0e6,
+					statWaitNs / 30.0e6,
+					statPresentNs / 30.0e6,
+					frameDurationNs / 1.0e6
+				);
+				statDecodeNs = statConvertNs = statWaitNs = statPresentNs = 0;
+				statFrames = 0;
+			}
+		}
 
 		// Drain forwarded events: abort on a key or click when allowed. A quit ends
 		// playback and is re-queued for the game loop AFTER the drain — re-pushing

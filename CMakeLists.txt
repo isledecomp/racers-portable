@@ -254,6 +254,13 @@ if (RACERS_BUILD_APP)
       file(RELATIVE_PATH REL_FILE "${PROJECT_SOURCE_DIR}/packaging/vita/" "${FILE}")
       list(APPEND RACERS_VITA_SCE_SYS_FILES FILE "${FILE}" "${REL_FILE}")
     endforeach()
+    # Prebuilt GXM shaders (harvested from the on-device compiler's cache) ship in the
+    # VPK, so libshacccg.suprx is only needed when a shader source changes.
+    file(GLOB RACERS_VITA_GXP "${PROJECT_SOURCE_DIR}/miniwin/src/d3d/backends/gxm/shaders/*.gxp")
+    foreach(FILE ${RACERS_VITA_GXP})
+      get_filename_component(GXP_NAME "${FILE}" NAME)
+      list(APPEND RACERS_VITA_SCE_SYS_FILES FILE "${FILE}" "shaders/${GXP_NAME}")
+    endforeach()
     vita_create_vpk(LEGORacers.vpk ${RACERS_VITA_TITLEID} LEGORacers.self
       VERSION ${RACERS_VITA_VERSION}
       NAME "LEGO Racers"

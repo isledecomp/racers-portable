@@ -271,6 +271,19 @@ static void* CompileShader(const ShaderSpec& p_spec, const char* p_source, size_
 	return program;
 }
 
+static void* LoadPrebuilt(const ShaderSpec& p_spec, size_t* p_size)
+{
+	// Shipped in the VPK (see the Vita packaging block in the top-level CMakeLists.txt).
+	char path[256];
+	SDL_snprintf(path, sizeof(path), "app0:shaders/%s.gxp", p_spec.m_name);
+	void* data = SDL_LoadFile(path, p_size);
+	if (data && sceGxmProgramCheck((const SceGxmProgram*) data) < 0) {
+		SDL_free(data);
+		data = nullptr;
+	}
+	return data;
+}
+
 static void* LoadCached(const ShaderSpec& p_spec, size_t* p_size)
 {
 	char path[256];
@@ -311,8 +324,11 @@ const SceGxmProgram* MiniwinGxm_GetShader(MiniwinGxmShader p_shader)
 
 	const ShaderSpec& spec = g_specs[p_shader];
 	size_t size = 0;
-	void* program = LoadCached(spec, &size);
+	void* program = LoadPrebuilt(spec, &size);
 	if (program) {
+		SDL_LogInfo(LOG_CATEGORY_MINIWIN, "GXM: shader %s loaded from app0 (%u bytes)", spec.m_name, (unsigned) size);
+	}
+	else if ((program = LoadCached(spec, &size)) != nullptr) {
 		SDL_LogInfo(LOG_CATEGORY_MINIWIN, "GXM: shader %s loaded from cache (%u bytes)", spec.m_name, (unsigned) size);
 	}
 	else {
