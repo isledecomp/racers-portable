@@ -161,6 +161,7 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 		// Log priorities were already initialised by the SDL_Log calls above.
 		if (const char* logging = SDL_getenv("SDL_LOGGING")) {
 			SDL_SetHint(SDL_HINT_LOGGING, logging);
+			SDL_ResetLogPriorities();
 		}
 	}
 #endif
@@ -344,7 +345,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	emscripten_force_exit(0);
 	return SDL_APP_SUCCESS; // unreachable: emscripten_force_exit does not return
 #else
-	g_gameThread = SDL_CreateThread(GameThread, "GameThread", nullptr);
+	SDL_PropertiesID threadProps = SDL_CreateProperties();
+	SDL_SetPointerProperty(threadProps, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void*) GameThread);
+	SDL_SetStringProperty(threadProps, SDL_PROP_THREAD_CREATE_NAME_STRING, "GameThread");
+#ifdef __vita__
+	// SDL's Vita default is a 64 KiB thread stack; the game and the video decoder need more.
+	SDL_SetNumberProperty(threadProps, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 4 * 1024 * 1024);
+#endif
+	g_gameThread = SDL_CreateThreadWithProperties(threadProps);
+	SDL_DestroyProperties(threadProps);
 	if (!g_gameThread) {
 		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Unable to start game thread: %s", SDL_GetError());
 		return SDL_APP_FAILURE;

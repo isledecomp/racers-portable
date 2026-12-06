@@ -172,6 +172,16 @@ static SceShaccCgSourceFile* OpenSourceCallback(
 	return &g_compilerInput;
 }
 
+static void* CompilerMalloc(unsigned int p_size)
+{
+	return SDL_malloc(p_size);
+}
+
+static void CompilerFree(void* p_mem)
+{
+	SDL_free(p_mem);
+}
+
 static bool CompilerAvailable()
 {
 	if (g_compilerTried) {
@@ -188,6 +198,9 @@ static bool CompilerAvailable()
 		SceUID module = sceKernelLoadStartModule(path, 0, nullptr, 0, nullptr, nullptr);
 		if (module >= 0) {
 			g_compilerModule = module;
+			// The module has no allocator of its own: compiling without this call jumps
+			// through a null function pointer on the first allocation.
+			sceShaccCgSetDefaultAllocator(CompilerMalloc, CompilerFree);
 			SDL_LogInfo(LOG_CATEGORY_MINIWIN, "GXM: Cg compiler loaded from %s", path);
 			return true;
 		}
