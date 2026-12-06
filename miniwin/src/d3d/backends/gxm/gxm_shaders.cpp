@@ -94,29 +94,29 @@ void main(
 	if (func > 0.5f) {
 		float a = color.a;
 		float r = uAlphaTest.y;
-		bool pass = true;
+		bool keep = true; // "pass" is a reserved word in Cg
 		if (func < 1.5f) {
-			pass = false;
+			keep = false;
 		}
 		else if (func < 2.5f) {
-			pass = a < r;
+			keep = a < r;
 		}
 		else if (func < 3.5f) {
-			pass = a == r;
+			keep = a == r;
 		}
 		else if (func < 4.5f) {
-			pass = a <= r;
+			keep = a <= r;
 		}
 		else if (func < 5.5f) {
-			pass = a > r;
+			keep = a > r;
 		}
 		else if (func < 6.5f) {
-			pass = a != r;
+			keep = a != r;
 		}
 		else if (func < 7.5f) {
-			pass = a >= r;
+			keep = a >= r;
 		}
-		if (!pass) {
+		if (!keep) {
 			discard;
 		}
 	}
@@ -144,6 +144,7 @@ static const char* ShaderSource(MiniwinGxmShader p_shader)
 }
 
 static void* g_programs[MINIWIN_GXM_SHADER_COUNT];
+static bool g_failed[MINIWIN_GXM_SHADER_COUNT]; // compile errors are final for the process
 
 static const char* c_cacheDir = "ux0:data/racers/shaders";
 
@@ -304,6 +305,9 @@ const SceGxmProgram* MiniwinGxm_GetShader(MiniwinGxmShader p_shader)
 	if (g_programs[p_shader]) {
 		return (const SceGxmProgram*) g_programs[p_shader];
 	}
+	if (g_failed[p_shader]) {
+		return nullptr;
+	}
 
 	const ShaderSpec& spec = g_specs[p_shader];
 	size_t size = 0;
@@ -315,11 +319,13 @@ const SceGxmProgram* MiniwinGxm_GetShader(MiniwinGxmShader p_shader)
 		program = CompileShader(spec, ShaderSource(p_shader), &size);
 		if (!program) {
 			SDL_LogError(LOG_CATEGORY_MINIWIN, "GXM: shader %s unavailable", spec.m_name);
+			g_failed[p_shader] = true;
 			return nullptr;
 		}
 		if (sceGxmProgramCheck((const SceGxmProgram*) program) < 0) {
 			SDL_LogError(LOG_CATEGORY_MINIWIN, "GXM: compiled shader %s failed sceGxmProgramCheck", spec.m_name);
 			SDL_free(program);
+			g_failed[p_shader] = true;
 			return nullptr;
 		}
 		SDL_LogInfo(LOG_CATEGORY_MINIWIN, "GXM: shader %s compiled on device (%u bytes)", spec.m_name, (unsigned) size);
@@ -342,4 +348,5 @@ void MiniwinGxm_ReleaseShaders()
 		g_compilerModule = -1;
 	}
 	g_compilerTried = false;
+	memset(g_failed, 0, sizeof(g_failed));
 }
