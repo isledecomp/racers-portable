@@ -158,6 +158,10 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 			SDL_Log("env: %s=%s", line, value);
 		}
 		fclose(env);
+		// Log priorities were already initialised by the SDL_Log calls above.
+		if (const char* logging = SDL_getenv("SDL_LOGGING")) {
+			SDL_SetHint(SDL_HINT_LOGGING, logging);
+		}
 	}
 #endif
 
