@@ -161,6 +161,21 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 		return 1;
 	}
 
+	// RACERS_SKIP_MOVIES="lmicmp.avi,hvscmp.avi": skip the named movies outright, for
+	// the ones the game plays unskippably (the LEGO logo takes 20 s). -novideo skips all.
+	if (const char* skipList = SDL_getenv("RACERS_SKIP_MOVIES")) {
+		size_t nameLen = strlen(p_filename);
+		for (const char* p = skipList; *p;) {
+			const char* end = strchr(p, ',');
+			size_t len = end ? (size_t) (end - p) : strlen(p);
+			if (len == nameLen && SDL_strncasecmp(p, p_filename, len) == 0) {
+				SDL_Log("VideoPlayer: '%s' skipped (RACERS_SKIP_MOVIES)", p_filename);
+				return 1;
+			}
+			p = end ? end + 1 : p + len;
+		}
+	}
+
 	AviReader reader;
 	if (!OpenIndeo5Avi(reader, p_filename)) {
 		SDL_Log("VideoPlayer: no Indeo 5 stream for '%s', skipping", p_filename);

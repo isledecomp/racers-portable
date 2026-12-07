@@ -52,6 +52,14 @@ LegoS32 MenuInputDispatcher::InitializeCursor(InitStruct* p_initStruct)
 {
 	m_screenWidth = m_drawState->m_width;
 	m_screenHeight = m_drawState->m_height;
+	// [library:2d] Keep the cursor inside the presented 640x480 canvas at wider modes.
+	{
+		int canvasW = m_screenWidth;
+		int canvasH = m_screenHeight;
+		MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
+		m_screenWidth = canvasW;
+		m_screenHeight = canvasH;
+	}
 
 	if (!p_initStruct->m_inputManager->IsMouseAvailable() || !p_initStruct->m_cursorImage) {
 		return TRUE;

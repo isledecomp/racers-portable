@@ -183,6 +183,8 @@ private:
 	int m_sceneW = 0;
 	int m_sceneH = 0;
 	int m_sceneStride = 0;
+	int m_canvasW = 0; // presented region of the logical frame (UpdateViewport)
+	int m_canvasH = 0;
 	// Hardware anti-aliasing for the scene target (the display pass never multisamples).
 	// Tile-based rendering makes 4x nearly free in fill; it costs a 4x depth buffer only.
 	SceGxmMultisampleMode m_sceneMsaa = SCE_GXM_MULTISAMPLE_4X;
@@ -713,13 +715,21 @@ void MiniwinGxmBackend::UpdateViewport()
 	m_drawableW = dw;
 	m_drawableH = dh;
 
+	// The presented region of the logical frame: the whole frame, or the 640x480 2D
+	// canvas corner while the game is in its menus (see MiniwinSet2DCanvas).
+	int canvasW = m_width;
+	int canvasH = m_height;
+	MiniwinGet2DCanvas(m_width, m_height, &canvasW, &canvasH);
+	m_canvasW = canvasW;
+	m_canvasH = canvasH;
+
 	int vpW = dw;
 	int vpH = dh;
 	if (MiniwinGetScaleMode() == MINIWIN_SCALE_LETTERBOX) {
-		vpH = (int) ((float) dw * (float) m_height / (float) m_width);
+		vpH = (int) ((float) dw * (float) canvasH / (float) canvasW);
 		if (vpH > dh) {
 			vpH = dh;
-			vpW = (int) ((float) dh * (float) m_width / (float) m_height);
+			vpW = (int) ((float) dh * (float) canvasW / (float) canvasH);
 		}
 	}
 	int vpX = (dw - vpW) / 2;
@@ -736,7 +746,11 @@ void MiniwinGxmBackend::UpdateViewport()
 		EnsureSceneTarget(m_width, m_height);
 	}
 	else {
-		EnsureSceneTarget(vpW, vpH);
+		// Size the scene so the presented canvas region maps 1:1 onto the viewport (the
+		// whole frame normally; a larger-than-display target while the canvas crops it).
+		int sceneW = (int) ((long) vpW * m_width / canvasW);
+		int sceneH = (int) ((long) vpH * m_height / canvasH);
+		EnsureSceneTarget(sceneW, sceneH);
 	}
 }
 
@@ -1439,6 +1453,11 @@ void MiniwinGxmBackend::Present()
 		m_textures.push_back(sceneEntry);
 		Uint32 sceneId = (Uint32) m_textures.size();
 
+		// Present the canvas region of the scene (the whole frame when no canvas crop).
+		float canvasU = (float) m_canvasW / (float) m_width;
+		float canvasV = (float) m_canvasH / (float) m_height;
+		int sceneCanvasW = (int) ((long) m_sceneW * m_canvasW / m_width);
+		int sceneCanvasH = (int) ((long) m_sceneH * m_canvasH / m_height);
 		D3DTLVERTEX vertices[4];
 		memset(vertices, 0, sizeof(vertices));
 		for (int i = 0; i < 4; i++) {
@@ -1447,8 +1466,8 @@ void MiniwinGxmBackend::Present()
 			vertices[i].sz = 0.0f;
 			vertices[i].rhw = 1.0f;
 			vertices[i].color = 0xFFFFFFFFu;
-			vertices[i].tu = (i == 1 || i == 3) ? 1.0f : 0.0f;
-			vertices[i].tv = (i >= 2) ? 1.0f : 0.0f;
+			vertices[i].tu = (i == 1 || i == 3) ? canvasU : 0.0f;
+			vertices[i].tv = (i >= 2) ? canvasV : 0.0f;
 		}
 		static const Uint16 indices[6] = {0, 1, 2, 2, 1, 3};
 		MiniwinRasterState state;
@@ -1460,7 +1479,7 @@ void MiniwinGxmBackend::Present()
 		state.specular = false;
 		state.textured = true;
 		state.textureId = sceneId;
-		state.textureLinear = (m_vpW != m_sceneW || m_vpH != m_sceneH);
+		state.textureLinear = (m_vpW != sceneCanvasW || m_vpH != sceneCanvasH);
 		state.textureWrap = false;
 		state.colorKeyTest = false;
 		state.colorOp = MiniwinTextureOp::Texture;

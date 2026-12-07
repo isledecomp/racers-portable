@@ -680,18 +680,24 @@ bool MiniwinTouch_GetMenuCursor(long* p_x, long* p_y, int p_logicalW, int p_logi
 	// inverting the present letterbox: menu pixels only exist inside the backend's
 	// viewport rect, so a plain window scale would drift on letterboxed displays
 	// (stretch and matched-aspect windows degenerate to the plain scale).
+	// The viewport rect shows the 2D canvas corner of the logical frame while the
+	// canvas is enabled (menus at a wide display mode), so map into that instead.
+	int canvasW = p_logicalW;
+	int canvasH = p_logicalH;
+	MiniwinGet2DCanvas(p_logicalW, p_logicalH, &canvasW, &canvasH);
+
 	float lx;
 	float ly;
 	MiniwinRenderBackend* backend = MiniwinBackend_Get();
 	if (backend && backend->m_drawableW > 0 && backend->m_drawableH > 0 && backend->m_vpW > 0 && backend->m_vpH > 0) {
 		float px = g_menuCursorNX * (float) backend->m_drawableW;
 		float py = g_menuCursorNY * (float) backend->m_drawableH;
-		lx = (px - (float) backend->m_vpX) * (float) p_logicalW / (float) backend->m_vpW;
-		ly = (py - (float) backend->m_vpY) * (float) p_logicalH / (float) backend->m_vpH;
+		lx = (px - (float) backend->m_vpX) * (float) canvasW / (float) backend->m_vpW;
+		ly = (py - (float) backend->m_vpY) * (float) canvasH / (float) backend->m_vpH;
 	}
 	else {
-		lx = g_menuCursorNX * (float) p_logicalW;
-		ly = g_menuCursorNY * (float) p_logicalH;
+		lx = g_menuCursorNX * (float) canvasW;
+		ly = g_menuCursorNY * (float) canvasH;
 	}
 
 	if (lx < 0.0f) {

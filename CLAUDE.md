@@ -36,9 +36,12 @@ cmake --build build
 - `RACERS_GL_STATS=1` — per-100-frame draw stats and frame-time min/avg/max (run with `SDL_LOGGING="*=info"`).
 - `RACERS_VSYNC=1`, `RACERS_WINDOW_TITLE=...` — vsync A/B lever; distinct window title for scripted test instances.
 - `RACERS_GXM_MSAA=0|2|4` — Vita only: scene anti-aliasing level (default 4). On the Vita, variables are read from `ux0:data/racers/env.txt` (`KEY=VALUE` per line).
+- `RACERS_SKIP_MOVIES=lmicmp.avi,...` — skip the named intro movies outright (the LEGO logo one is not abortable in-game).
 
 ## Player-facing options
 
 `--path <dir>`, `--language <index>`, `--scale letterbox|stretch`, `--resolution native|original`, plus the original arguments (`-window`, `-novideo`, …). No `-window` means fullscreen. Alt+Enter toggles fullscreen.
+
+Wide display modes (`-horzres 960 -vertres 544` on the Vita): the race scales itself, but menus, loading screens and 2D cinematics are fixed 640x480 layouts. The backend presents only that 640x480 corner, scaled, while the game is outside a race (`MiniwinSet2DCanvas`/`MiniwinGet2DCanvas` in `miniwinapp.h`; GXM backend only so far). Game-side hooks are tagged `// [library:2d]` (racesession.cpp, loadingscreen.cpp, menuinputdispatcher.cpp).
 
 Touch (touchscreens/web): always-on additive controls — left-half drag steers (thumb held = throttle), drawn buttons for power-up/slide/brake + pause/look-back, tap-to-click menus, pause-dialog ▲✓▼ cluster, OSK name entry. Single local player only: Versus split-screen sessions stand the whole layer down (no overlay, fingers ignored; menus unaffected). Layer lives in `miniwin/src/dinput/touch.cpp` + `miniwin/src/d3d/backends/overlay.cpp`; game-side hooks are tagged `// [library:input]` (playercontrols.cpp, racesession.cpp, menutextfield.cpp, driverlicensescreen.cpp).
