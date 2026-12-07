@@ -414,11 +414,11 @@ struct JoystickButtonLayout {
 static const JoystickButtonLayout g_joystickButtons[] = {
 	{SDL_GAMEPAD_BUTTON_SOUTH, "Cross"},
 	{SDL_GAMEPAD_BUTTON_WEST, "Square"},
-	{SDL_GAMEPAD_BUTTON_EAST, "Circle"},
+	{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "L"},
 	{SDL_GAMEPAD_BUTTON_NORTH, "Triangle"},
 	{SDL_GAMEPAD_BUTTON_BACK, "Select"},
 	{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "R"},
-	{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "L"},
+	{SDL_GAMEPAD_BUTTON_EAST, "Circle"},
 };
 #else
 static const JoystickButtonLayout g_joystickButtons[] = {
