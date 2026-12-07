@@ -7,8 +7,8 @@ cover-front: a square front-cover scan (the PlayStation jewel case scan, 1413x14
 is what the shipped assets were cut from; the left 200 px sidebar is dropped).
 clear-logo: the "LEGO RACERS" logo on transparency.
 
-Writes icon0.png (128x128, 8-bit palette), livearea/contents/bg.png (840x500),
-startup.png (280x158) and template.xml."""
+Writes icon0.png (128x128), pic0.png (960x544), livearea/contents/bg.png (840x500),
+startup.png (280x158), all 8-bit palette PNGs, and template.xml."""
 import os
 import sys
 
@@ -54,15 +54,17 @@ def main():
     icon = cover.crop((s(230), s(400), s(800), s(970))).resize((128, 128), Image.LANCZOS)
     icon.quantize(colors=256, method=Image.Quantize.MEDIANCUT).save(os.path.join(OUT, "icon0.png"), optimize=True)
 
-    # 8-bit palette PNGs: what the system software's own LiveArea assets use, and far
-    # smaller than true colour (the background drops from 480 KiB to about 150 KiB).
-    pal = lambda im: im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
-    banner(cover, logo, 840, 500).save(os.path.join(contents, "bg.png"), optimize=True)
+    # Every image a 256-colour palette PNG, undithered so they stay small: the same set
+    # and format a working port ships (icon0 8 KiB, pic0 11 KiB, bg 53 KiB, startup
+    # 17 KiB). pic0.png is the 960x544 picture the shell shows behind the LiveArea.
+    pal = lambda im: im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    pal(banner(cover, logo, 960, 544)).save(os.path.join(OUT, "pic0.png"), optimize=True)
+    pal(banner(cover, logo, 840, 500)).save(os.path.join(contents, "bg.png"), optimize=True)
     pal(banner(cover, logo, 280, 158)).save(os.path.join(contents, "startup.png"), optimize=True)
     with open(os.path.join(contents, "template.xml"), "w") as f:
         f.write(
             '<?xml version="1.0" encoding="utf-8"?>\n'
-            '<livearea style="a1" format-ver="01.00" content-rev="3">\n'
+            '<livearea style="psmobile" format-ver="01.00" content-rev="4">\n'
             "  <livearea-background>\n    <image>bg.png</image>\n  </livearea-background>\n"
             "  <gate>\n    <startup-image>startup.png</startup-image>\n  </gate>\n"
             "</livearea>\n"
