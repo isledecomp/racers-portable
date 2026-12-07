@@ -748,9 +748,13 @@ void MiniwinGxmBackend::UpdateViewport()
 	else {
 		// Size the scene so the presented canvas region maps 1:1 onto the viewport (the
 		// whole frame normally; a larger-than-display target while the canvas crops it).
+		// Capped at the larger of the display and the logical frame: a stretched canvas
+		// would otherwise ask for 1440x617, and menus do not need the exact mapping.
 		int sceneW = (int) ((long) vpW * m_width / canvasW);
 		int sceneH = (int) ((long) vpH * m_height / canvasH);
-		EnsureSceneTarget(sceneW, sceneH);
+		int maxW = dw > m_width ? dw : m_width;
+		int maxH = dh > m_height ? dh : m_height;
+		EnsureSceneTarget(sceneW > maxW ? maxW : sceneW, sceneH > maxH ? maxH : sceneH);
 	}
 }
 

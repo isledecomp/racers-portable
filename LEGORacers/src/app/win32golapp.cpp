@@ -486,6 +486,26 @@ LegoS32 Win32GolApp::Tick(GolAppEventHandler* p_eventHandler)
 				continue;
 			}
 
+#ifdef __vita__
+			// [library:input] Start is the Vita's pause/back key: the original pauses on
+			// Escape only, and no gamepad button reaches that path. Rewrite the gamepad
+			// event into an Escape key event so both the DirectInput keyboard buffer and
+			// the WM_CHAR synthesis below see it. The button is kept out of the joystick's
+			// button list (dinput.cpp), so it never doubles as a menu click.
+			if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
+				event.gbutton.button == SDL_GAMEPAD_BUTTON_START) {
+				bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
+				SDL_Event key;
+				SDL_zero(key);
+				key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+				key.key.timestamp = event.gbutton.timestamp;
+				key.key.scancode = SDL_SCANCODE_ESCAPE;
+				key.key.key = SDLK_ESCAPE;
+				key.key.down = down;
+				event = key;
+			}
+#endif
+
 			MiniwinInput_HandleEvent(event);
 			MiniwinTouch_HandleEvent(event);
 

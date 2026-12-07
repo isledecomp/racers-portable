@@ -214,21 +214,31 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 #ifdef __vita__
 	// No command line on the Vita: RACERS_ARGS in env.txt supplies one, e.g.
 	// "--scale stretch -novideo" (space separated, no quoting).
+	// Vita defaults, placed before RACERS_ARGS so it can override them: the display mode
+	// is the screen (the race renders at 960x544; the 640x480 menus are presented
+	// through the 2D canvas, see MiniwinSet2DCanvas) and the menus are stretched to it.
 	static char vitaArgsStorage[512];
 	static char* vitaArgv[32];
-	if (const char* extra = SDL_getenv("RACERS_ARGS")) {
+	{
 		int count = 0;
 		char* save = nullptr;
 		vitaArgv[count++] = argv[0];
-		SDL_strlcpy(vitaArgsStorage, extra, sizeof(vitaArgsStorage));
-		for (char* token = SDL_strtok_r(vitaArgsStorage, " ", &save); token && count < 31;
-			 token = SDL_strtok_r(nullptr, " ", &save)) {
-			vitaArgv[count++] = token;
+		static const char* vitaDefaults[] = {"-horzres", "960", "-vertres", "544"};
+		for (size_t i = 0; i < SDL_arraysize(vitaDefaults); i++) {
+			vitaArgv[count++] = const_cast<char*>(vitaDefaults[i]);
+		}
+		MiniwinSetScaleMode(MINIWIN_SCALE_STRETCH);
+		if (const char* extra = SDL_getenv("RACERS_ARGS")) {
+			SDL_strlcpy(vitaArgsStorage, extra, sizeof(vitaArgsStorage));
+			for (char* token = SDL_strtok_r(vitaArgsStorage, " ", &save); token && count < 31;
+				 token = SDL_strtok_r(nullptr, " ", &save)) {
+				vitaArgv[count++] = token;
+			}
+			SDL_Log("args from env.txt: %s", extra);
 		}
 		vitaArgv[count] = nullptr;
 		argv = vitaArgv;
 		argc = count;
-		SDL_Log("args from env.txt: %s", SDL_getenv("RACERS_ARGS"));
 	}
 #endif
 	for (int i = 1; i < argc; i++) {
