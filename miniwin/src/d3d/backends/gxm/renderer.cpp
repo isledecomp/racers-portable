@@ -311,8 +311,6 @@ bool MiniwinGxmBackend::Init(SDL_Window* p_window)
 		m_sceneW,
 		m_sceneH,
 		m_sceneMsaa == SCE_GXM_MULTISAMPLE_4X ? 4 : m_sceneMsaa == SCE_GXM_MULTISAMPLE_2X ? 2 : 1,
-		m_sceneW,
-		m_sceneH,
 		m_width,
 		m_height
 	);

@@ -121,8 +121,11 @@ static void DisableBrowserFullscreenExit()
 #endif
 
 #ifdef __vita__
+#include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
 #include <stdio.h>
+
+static FILE* g_vitaLog;
 
 // newlib's Vita heap defaults to 32 MiB; the game keeps the JAM archive, decoded textures
 // and a demuxed video in memory at once.
@@ -146,7 +149,8 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	// Game data and the log live at ux0:data/racers/ (created here so the location
 	// exists on the card after a first launch, even without the data files).
 	SDL_CreateDirectory("ux0:data/racers");
-	SDL_SetLogOutputFunction(VitaLogToFile, fopen("ux0:data/racers/racers.log", "w"));
+	g_vitaLog = fopen("ux0:data/racers/racers.log", "w");
+	SDL_SetLogOutputFunction(VitaLogToFile, g_vitaLog);
 	// No shell to set environment variables on the Vita: KEY=VALUE lines in
 	// ux0:data/racers/env.txt seed the RACERS_* testing aids (see CLAUDE.md).
 	if (FILE* env = fopen("ux0:data/racers/env.txt", "r")) {
@@ -649,6 +653,19 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result)
 		g_gameThread = nullptr;
 	}
 
+	SDL_Log("quit: game thread joined");
 	MiniwinBackend_Shutdown();
+	SDL_Log("quit: render backend shut down");
 	CoUninitialize();
+#ifdef __vita__
+	// Returning into SDL_Quit and newlib's exit path crashed in system modules; leave
+	// directly, with the log closed, as Vita homebrew conventionally does.
+	SDL_Log("quit: exiting process");
+	SDL_SetLogOutputFunction(nullptr, nullptr);
+	if (g_vitaLog) {
+		fclose(g_vitaLog);
+		g_vitaLog = nullptr;
+	}
+	sceKernelExitProcess(0);
+#endif
 }

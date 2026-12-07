@@ -37,9 +37,12 @@ def parse(data):
         p_type, p_offset, p_vaddr, _, p_filesz, p_memsz, _, _ = struct.unpack_from("<8I", data, e_phoff + i * e_phentsize)
         if p_type == 4:
             o, end = p_offset, p_offset + p_filesz
-            while o + 12 <= end:
+            while o + 12 <= min(end, len(data)):
                 namesz, descsz, _ = struct.unpack_from("<3I", data, o)
                 o += 12
+                if o + namesz + descsz > len(data):
+                    print("warning: truncated dump (the Vita may still have been writing it)")
+                    break
                 name = data[o : o + namesz].rstrip(b"\0").decode("latin-1")
                 o += (namesz + 3) & ~3
                 notes[name] = data[o : o + descsz]
