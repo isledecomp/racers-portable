@@ -5,8 +5,6 @@
 #include "render/gold3drenderdevice.h"
 #include "surface/golrendertarget.h"
 
-#include <miniwin/miniwinapp.h>
-
 DECOMP_SIZE_ASSERT(MenuSceneScreen::SceneWidget, 0x2d0)
 
 // FUNCTION: LEGORACERS 0x00466a10
@@ -55,27 +53,20 @@ void MenuSceneScreen::SceneWidget::ComputeViewportRect()
 	const GolRenderTarget* renderTarget = m_renderer->GetRenderTargetInfo();
 	Rect rect = *GetGlobalRect();
 
-	// [library:2d] A cinematic region that inherits the root's rect spans the whole
-	// render target; at a wide display mode only the 640x480 canvas corner is presented
-	// while the menus run, so clamp to the canvas (a no-op at 640x480).
-	int canvasW = renderTarget->GetWidth();
-	int canvasH = renderTarget->GetHeight();
-	MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
-
 	if (rect.m_left < 0) {
 		rect.m_left = 0;
 	}
 
-	if (rect.m_right > canvasW) {
-		rect.m_right = canvasW;
+	if (rect.m_right > renderTarget->GetWidth()) {
+		rect.m_right = renderTarget->GetWidth();
 	}
 
 	if (rect.m_top < 0) {
 		rect.m_top = 0;
 	}
 
-	if (rect.m_bottom > canvasH) {
-		rect.m_bottom = canvasH;
+	if (rect.m_bottom > renderTarget->GetHeight()) {
+		rect.m_bottom = renderTarget->GetHeight();
 	}
 
 	m_viewportRect = rect;

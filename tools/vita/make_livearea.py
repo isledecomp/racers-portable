@@ -54,12 +54,15 @@ def main():
     icon = cover.crop((s(230), s(400), s(800), s(970))).resize((128, 128), Image.LANCZOS)
     icon.quantize(colors=256, method=Image.Quantize.MEDIANCUT).save(os.path.join(OUT, "icon0.png"), optimize=True)
 
-    banner(cover, logo, 840, 500).save(os.path.join(contents, "bg.png"), optimize=True)
-    banner(cover, logo, 280, 158).save(os.path.join(contents, "startup.png"), optimize=True)
+    # 8-bit palette PNGs: what the system software's own LiveArea assets use, and far
+    # smaller than true colour (the background drops from 480 KiB to about 150 KiB).
+    pal = lambda im: im.quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    pal(banner(cover, logo, 840, 500)).save(os.path.join(contents, "bg.png"), optimize=True)
+    pal(banner(cover, logo, 280, 158)).save(os.path.join(contents, "startup.png"), optimize=True)
     with open(os.path.join(contents, "template.xml"), "w") as f:
         f.write(
             '<?xml version="1.0" encoding="utf-8"?>\n'
-            '<livearea style="psmobile" format-ver="01.00" content-rev="1">\n'
+            '<livearea style="psmobile" format-ver="01.00" content-rev="2">\n'
             "  <livearea-background>\n    <image>bg.png</image>\n  </livearea-background>\n"
             "  <gate>\n    <startup-image>startup.png</startup-image>\n  </gate>\n"
             "</livearea>\n"

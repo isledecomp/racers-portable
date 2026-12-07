@@ -9,6 +9,8 @@
 #include "menu/menuscreenid.h"
 #include "silhouettemasks.h"
 
+#include <miniwin/miniwinapp.h>
+
 // This object's copies of the silhouettemasks.h flags.
 // GLOBAL: LEGORACERS 0x004c2208
 // g_silhouetteClearMask
@@ -41,6 +43,11 @@ LegoBool32 SplashCinematicScreen::Initialize(MenuGameContext* p_context, MenuScr
 		return FALSE;
 	}
 
+	// [library:2d] The legal, splash and credits cinematics lay themselves out on the
+	// whole render target (centred logo and text), unlike the fixed 640x480 menus, so
+	// present the whole frame while one is up; Destroy restores the menu canvas.
+	MiniwinSet2DCanvas(false);
+
 	undefined4 nextMenu = 0;
 	undefined4 pushExtra = FALSE;
 
@@ -71,6 +78,8 @@ LegoBool32 SplashCinematicScreen::Initialize(MenuGameContext* p_context, MenuScr
 // FUNCTION: LEGORACERS 0x004884f0 FOLDED
 LegoBool32 SplashCinematicScreen::Destroy()
 {
+	MiniwinSet2DCanvas(true); // [library:2d]
+
 	if (m_context) {
 		if (m_context->m_modelBuilder.GetMusicGroup()) {
 			if (m_context->m_modelBuilder.GetMusicInstance()) {
