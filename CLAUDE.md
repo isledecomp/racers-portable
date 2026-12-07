@@ -37,6 +37,7 @@ cmake --build build
 - `RACERS_GL_STATS=1` — per-100-frame draw stats and frame-time min/avg/max (run with `SDL_LOGGING="*=info"`).
 - `RACERS_VSYNC=1`, `RACERS_WINDOW_TITLE=...` — vsync A/B lever; distinct window title for scripted test instances.
 - `RACERS_GXM_MSAA=0|2|4` — Vita only: scene anti-aliasing level (default 4). On the Vita, variables are read from `ux0:data/racers/env.txt` (`KEY=VALUE` per line).
+- `RACERS_VITA_CLOCKS=cpu,bus,gpu[,xbar]` — Vita only: clocks in MHz at start (stock 333,222,111), for measuring lower settings.
 - `RACERS_SKIP_MOVIES=lmicmp.avi,...` — skip the named intro movies outright (the LEGO logo one is not abortable in-game).
 
 ## Player-facing options

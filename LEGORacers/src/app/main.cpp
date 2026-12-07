@@ -176,6 +176,19 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	// Stock clocks are 333/222/111 MHz (CPU/bus/GPU). Homebrew starts with the GPU at its
 	// idle 41 MHz; ask for the stock 111 MHz retail games run at (not an overclock).
 	scePowerSetGpuClockFrequency(111);
+	// RACERS_VITA_CLOCKS=cpu,bus,gpu[,xbar] (MHz) for measuring what lower clocks cost;
+	// values above stock are refused by the kernel without a plugin.
+	if (const char* clocks = SDL_getenv("RACERS_VITA_CLOCKS")) {
+		int cpu = 0, bus = 0, gpu = 0, xbar = 0;
+		if (SDL_sscanf(clocks, "%d,%d,%d,%d", &cpu, &bus, &gpu, &xbar) >= 3) {
+			scePowerSetArmClockFrequency(cpu);
+			scePowerSetBusClockFrequency(bus);
+			scePowerSetGpuClockFrequency(gpu);
+			if (xbar) {
+				scePowerSetGpuXbarClockFrequency(xbar);
+			}
+		}
+	}
 	SDL_Log(
 		"Vita clocks: cpu %d MHz, bus %d MHz, gpu %d MHz",
 		scePowerGetArmClockFrequency(),
