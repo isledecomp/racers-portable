@@ -124,6 +124,23 @@ static bool TouchDebugEnabled()
 	return enabled == 1;
 }
 
+// Whole-layer switch: RACERS_TOUCH=0 ignores every finger (any platform). The Vita
+// defaults to off: the port is played with its buttons and sticks, and a palm on the
+// screen must not steer; RACERS_TOUCH=1 in env.txt opts the touchscreen back in.
+static bool TouchLayerEnabled()
+{
+	static int enabled = -1;
+	if (enabled < 0) {
+		const char* env = SDL_getenv("RACERS_TOUCH");
+#ifdef __vita__
+		enabled = env && SDL_atoi(env) ? 1 : 0;
+#else
+		enabled = (env && SDL_atoi(env) == 0 && env[0] == '0') ? 0 : 1;
+#endif
+	}
+	return enabled == 1;
+}
+
 static TouchMode CurrentMode()
 {
 	// Stand-down first: Versus sessions still claim ownership (the claim brackets the
@@ -487,6 +504,9 @@ static void HandleFingerUp(const SDL_TouchFingerEvent& p_finger, bool p_canceled
 
 void MiniwinTouch_HandleEvent(const SDL_Event& p_event)
 {
+	if (!TouchLayerEnabled()) {
+		return;
+	}
 	switch (p_event.type) {
 	case SDL_EVENT_FINGER_DOWN:
 		HandleFingerDown(p_event.tfinger);
