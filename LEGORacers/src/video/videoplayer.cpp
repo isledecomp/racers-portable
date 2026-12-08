@@ -222,10 +222,33 @@ void CopyFrameToSlot(const Indeo5Frame& p_frame, FrameSlot& p_slot, int p_maxWid
 	p_slot.m_height = height;
 }
 
+// Video chunks travel from the reader thread to the decode thread through a byte-bounded
+// queue. The reader runs well ahead of the decoder (reading a chunk from the card costs
+// milliseconds, decoding it most of the frame period on the Vita), and it hands audio
+// chunks to the SDL stream as it meets them, so the sound is buffered seconds ahead of
+// the picture and never starves on a decoder that is merely keeping up.
+struct Packet {
+	uint8_t* m_data = nullptr;
+	size_t m_size = 0; // 0: dropped-frame placeholder, still advances the frame index
+	Packet* m_next = nullptr;
+};
+
+const size_t c_packetQueueMaxBytes = 6 * 1024 * 1024; // ~10 s of a 15 fps Indeo stream
+
+struct PacketQueue {
+	SDL_Mutex* m_mutex = nullptr;
+	SDL_Condition* m_cond = nullptr;
+	Packet* m_head = nullptr;
+	Packet* m_tail = nullptr;
+	size_t m_bytes = 0;
+	bool m_eof = false;
+};
+
 struct DecodeJob {
 	AviReader* m_reader = nullptr;
 	Indeo5Decoder* m_decoder = nullptr;
 	SDL_AudioStream* m_audio = nullptr;
+	PacketQueue m_queue;
 	FrameSlot m_slots[c_frameSlotCount];
 	SDL_Semaphore* m_freeSlots = nullptr;
 	SDL_Semaphore* m_readySlots = nullptr;
@@ -238,16 +261,11 @@ struct DecodeJob {
 	Uint64 m_decodeNs = 0;
 };
 
-// Demux and decode on a thread of its own: on the Vita the decode of a busy Indeo frame
-// alone takes most of the 15 fps budget on one core. Audio chunks are handed to the SDL
-// stream straight from here (it is thread-safe) so the sound stays ahead of the picture
-// as it did in the single-threaded loop.
-int DecodeThread(void* p_userdata)
+// Demux on a thread of its own (see PacketQueue).
+int ReaderThread(void* p_userdata)
 {
 	DecodeJob* job = (DecodeJob*) p_userdata;
-	int writeIndex = 0;
-	Uint64 frameIndex = 0;
-	const bool stats = SDL_getenv("RACERS_GL_STATS") != NULL;
+	PacketQueue& queue = job->m_queue;
 
 	const uint8_t* data;
 	size_t size;
@@ -261,14 +279,94 @@ int DecodeThread(void* p_userdata)
 			continue;
 		}
 
-		if (size == 0) {
+		Packet* packet = (Packet*) calloc(1, sizeof(Packet));
+		if (!packet) {
+			break;
+		}
+		if (size) {
+			packet->m_data = (uint8_t*) malloc(size);
+			if (!packet->m_data) {
+				free(packet);
+				break;
+			}
+			memcpy(packet->m_data, data, size);
+			packet->m_size = size;
+		}
+
+		SDL_LockMutex(queue.m_mutex);
+		while (queue.m_bytes >= c_packetQueueMaxBytes && !SDL_GetAtomicInt(&job->m_stop)) {
+			SDL_WaitConditionTimeout(queue.m_cond, queue.m_mutex, 50);
+		}
+		if (queue.m_tail) {
+			queue.m_tail->m_next = packet;
+		}
+		else {
+			queue.m_head = packet;
+		}
+		queue.m_tail = packet;
+		queue.m_bytes += size;
+		SDL_BroadcastCondition(queue.m_cond);
+		SDL_UnlockMutex(queue.m_mutex);
+	}
+
+	SDL_LockMutex(queue.m_mutex);
+	queue.m_eof = true;
+	SDL_BroadcastCondition(queue.m_cond);
+	SDL_UnlockMutex(queue.m_mutex);
+	return 0;
+}
+
+// Pops the next video packet; null at end of stream or on stop.
+Packet* PopPacket(DecodeJob* p_job)
+{
+	PacketQueue& queue = p_job->m_queue;
+	SDL_LockMutex(queue.m_mutex);
+	while (!queue.m_head && !queue.m_eof && !SDL_GetAtomicInt(&p_job->m_stop)) {
+		SDL_WaitConditionTimeout(queue.m_cond, queue.m_mutex, 50);
+	}
+	Packet* packet = queue.m_head;
+	if (packet) {
+		queue.m_head = packet->m_next;
+		if (!queue.m_head) {
+			queue.m_tail = nullptr;
+		}
+		queue.m_bytes -= packet->m_size;
+		SDL_BroadcastCondition(queue.m_cond);
+	}
+	SDL_UnlockMutex(queue.m_mutex);
+	return packet;
+}
+
+void FreePacket(Packet* p_packet)
+{
+	if (p_packet) {
+		free(p_packet->m_data);
+		free(p_packet);
+	}
+}
+
+// Decode on a thread of its own: on the Vita the decode of a busy Indeo frame alone
+// takes most of the 15 fps budget on one core.
+int DecodeThread(void* p_userdata)
+{
+	DecodeJob* job = (DecodeJob*) p_userdata;
+	int writeIndex = 0;
+	Uint64 frameIndex = 0;
+	const bool stats = SDL_getenv("RACERS_GL_STATS") != NULL;
+
+	Packet* packet;
+	while (!SDL_GetAtomicInt(&job->m_stop) && (packet = PopPacket(job)) != nullptr) {
+		if (packet->m_size == 0) {
+			FreePacket(packet);
 			frameIndex++; // dropped-frame placeholder still advances time
 			continue;
 		}
 
 		Indeo5Frame frame;
 		Uint64 t0 = stats ? SDL_GetTicksNS() : 0;
-		if (Indeo5_Decode(job->m_decoder, data, size, &frame) != 1) {
+		int decoded = Indeo5_Decode(job->m_decoder, packet->m_data, packet->m_size, &frame);
+		FreePacket(packet);
+		if (decoded != 1) {
 			frameIndex++;
 			continue;
 		}
@@ -361,16 +459,27 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 	job.m_freeSlots = SDL_CreateSemaphore(c_frameSlotCount);
 	job.m_readySlots = SDL_CreateSemaphore(0);
 
-	SDL_Thread* thread = nullptr;
-	if (slotsOk && job.m_freeSlots && job.m_readySlots) {
+	job.m_queue.m_mutex = SDL_CreateMutex();
+	job.m_queue.m_cond = SDL_CreateCondition();
+
+	// The Vita's default SDL thread stack is 64 KiB; the decoder wants more.
+	auto startThread = [&](SDL_ThreadFunction p_entry, const char* p_name, Sint64 p_stack) -> SDL_Thread* {
 		SDL_PropertiesID props = SDL_CreateProperties();
-		SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void*) DecodeThread);
-		SDL_SetStringProperty(props, SDL_PROP_THREAD_CREATE_NAME_STRING, "VideoDecode");
+		SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void*) p_entry);
+		SDL_SetStringProperty(props, SDL_PROP_THREAD_CREATE_NAME_STRING, p_name);
 		SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_USERDATA_POINTER, &job);
-		// The Vita's default SDL thread stack is 64 KiB; the decoder wants more.
-		SDL_SetNumberProperty(props, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 1024 * 1024);
-		thread = SDL_CreateThreadWithProperties(props);
+		SDL_SetNumberProperty(props, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, p_stack);
+		SDL_Thread* created = SDL_CreateThreadWithProperties(props);
 		SDL_DestroyProperties(props);
+		return created;
+	};
+	SDL_Thread* thread = nullptr;
+	SDL_Thread* readerThread = nullptr;
+	if (slotsOk && job.m_freeSlots && job.m_readySlots && job.m_queue.m_mutex && job.m_queue.m_cond) {
+		thread = startThread(DecodeThread, "VideoDecode", 1024 * 1024);
+		if (thread) {
+			readerThread = startThread(ReaderThread, "VideoRead", 256 * 1024);
+		}
 	}
 
 	Uint64 startNs = 0;
@@ -492,15 +601,20 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 #ifdef __vita__
 				heapKiB = (unsigned) (mallinfo().uordblks / 1024);
 #endif
+				SDL_LockMutex(job.m_queue.m_mutex);
+				unsigned queuedKiB = (unsigned) (job.m_queue.m_bytes / 1024);
+				SDL_UnlockMutex(job.m_queue.m_mutex);
 				SDL_Log(
 					"VideoPlayer: %s avg ms/frame: decode %.1f (decode thread) wait %.1f convert %.1f present %.1f "
-					"(budget %.1f), heap %u KiB",
+					"(budget %.1f), read-ahead %u KiB, audio queued %d KiB, heap %u KiB",
 					p_filename,
 					job.m_decodeNs / 30.0e6,
 					statWaitNs / 30.0e6,
 					statConvertNs / 30.0e6,
 					statPresentNs / 30.0e6,
 					frameDurationNs / 1.0e6,
+					queuedKiB,
+					audio ? SDL_GetAudioStreamQueued(audio) / 1024 : 0,
 					heapKiB
 				);
 				job.m_decodeNs = 0;
@@ -513,8 +627,20 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 	}
 
 	SDL_SetAtomicInt(&job.m_stop, 1);
+	if (readerThread) {
+		SDL_WaitThread(readerThread, nullptr);
+	}
 	if (thread) {
 		SDL_WaitThread(thread, nullptr);
+	}
+	while (Packet* packet = PopPacket(&job)) {
+		FreePacket(packet);
+	}
+	if (job.m_queue.m_cond) {
+		SDL_DestroyCondition(job.m_queue.m_cond);
+	}
+	if (job.m_queue.m_mutex) {
+		SDL_DestroyMutex(job.m_queue.m_mutex);
 	}
 	if (job.m_freeSlots) {
 		SDL_DestroySemaphore(job.m_freeSlots);
