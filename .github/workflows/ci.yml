@@ -169,4 +169,7 @@ jobs:
           path: |
             build/LEGORacers*
             !build/LEGORacers*.dir
+            !build/LEGORacers.self*
+            !build/LEGORacers.vpk.out
+            !build/LEGORacers.vpk_param.sfo
             build/*.vpk
