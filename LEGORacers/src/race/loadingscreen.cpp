@@ -11,6 +11,7 @@
 #include "render/rectangle.h"
 #include "surface/golrendertarget.h"
 
+#include <miniwin/miniwinapp.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -92,6 +93,15 @@ void LoadingScreen::Initialize(
 	LegoU32 renderTargetHeightU32 = 0;
 	renderTargetWidthU32 = renderTargetInfo->GetWidthU32();
 	renderTargetHeightU32 = renderTargetInfo->GetHeightU32();
+	// [library:2d] The 640x480 loading bitmap lands in the top-left corner of a wider
+	// render target; keep the dots and the title inside that same canvas region.
+	{
+		int canvasW = (int) renderTargetWidthU32;
+		int canvasH = (int) renderTargetHeightU32;
+		MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
+		renderTargetWidthU32 = (LegoU32) canvasW;
+		renderTargetHeightU32 = (LegoU32) canvasH;
+	}
 	LegoFloat renderTargetWidth = static_cast<LegoFloat>(static_cast<LegoS32>(renderTargetWidthU32));
 	LegoFloat renderTargetHeight = static_cast<LegoFloat>(static_cast<LegoS32>(renderTargetHeightU32));
 

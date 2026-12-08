@@ -52,6 +52,19 @@ enum MiniwinScaleMode {
 void MiniwinSetScaleMode(MiniwinScaleMode p_mode);
 MiniwinScaleMode MiniwinGetScaleMode();
 
+// 2D canvas: the game's menus, loading screens and cinematics are laid out for a fixed
+// 640x480 frame, so at a wider display mode (-horzres/-vertres) they only cover the
+// top-left corner of the logical frame. While the canvas is enabled (the default; the
+// race session disables it for its duration) a backend presents just that 640x480 corner
+// scaled into the display, and the touch/mouse cursor maps into it. A logical frame no
+// wider than the canvas is unaffected. Get fills the canvas size clamped to the logical
+// size and returns true when it is actually smaller than the logical frame; it reports
+// no canvas at all unless the active render backend presents one (only GXM does), so
+// the cursor mapping never crops on a backend that shows the whole frame.
+void MiniwinSet2DCanvas(bool p_enabled);
+bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h);
+bool MiniwinBackend_Presents2DCanvas();
+
 // Internal rasterization resolution: the native drawable size (default) or the
 // game's original logical resolution (640x480) upscaled at present time.
 enum MiniwinRenderResolution {
@@ -73,6 +86,7 @@ enum MiniwinBackendId {
 	MINIWIN_BACKEND_SDLGPU = 0,
 	MINIWIN_BACKEND_OPENGL3 = 1,
 	MINIWIN_BACKEND_OPENGLES3 = 2,
+	MINIWIN_BACKEND_GXM = 3, // PlayStation Vita
 };
 void MiniwinSetBackend(MiniwinBackendId p_backend);
 MiniwinBackendId MiniwinGetBackend();

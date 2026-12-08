@@ -23,10 +23,15 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
+#ifdef __vita__
+#include <psp2/appmgr.h>
+#endif
 
 // --- Selection config ---
 
-#if defined(USE_SDL_GPU)
+#if defined(USE_GXM)
+static MiniwinBackendId g_activeBackend = MINIWIN_BACKEND_GXM;
+#elif defined(USE_SDL_GPU)
 static MiniwinBackendId g_activeBackend = MINIWIN_BACKEND_SDLGPU;
 #elif defined(USE_OPENGL3)
 static MiniwinBackendId g_activeBackend = MINIWIN_BACKEND_OPENGL3;
@@ -38,7 +43,8 @@ static MiniwinBackendId g_resolvedBackend;
 
 // Set per backend when its window/context could not be created this session, so the
 // fallback chain treats it as unavailable from then on.
-static bool g_backendForcedUnusable[3];
+#define MINIWIN_BACKEND_COUNT 4
+static bool g_backendForcedUnusable[MINIWIN_BACKEND_COUNT];
 
 void MiniwinSetBackend(MiniwinBackendId p_backend)
 {
@@ -70,6 +76,10 @@ bool MiniwinBackendFromName(const char* p_name, MiniwinBackendId* p_id)
 		*p_id = MINIWIN_BACKEND_OPENGLES3;
 		return true;
 	}
+	if (SDL_strcasecmp(p_name, "gxm") == 0 || SDL_strcasecmp(p_name, "vita") == 0) {
+		*p_id = MINIWIN_BACKEND_GXM;
+		return true;
+	}
 	return false;
 }
 
@@ -82,6 +92,8 @@ const char* MiniwinBackendName(MiniwinBackendId p_backend)
 		return "opengl3";
 	case MINIWIN_BACKEND_OPENGLES3:
 		return "opengles3";
+	case MINIWIN_BACKEND_GXM:
+		return "gxm";
 	}
 	return "unknown";
 }
@@ -105,6 +117,12 @@ static bool BackendCompiled(MiniwinBackendId p_backend)
 #endif
 	case MINIWIN_BACKEND_OPENGLES3:
 #ifdef USE_OPENGLES3
+		return true;
+#else
+		return false;
+#endif
+	case MINIWIN_BACKEND_GXM:
+#ifdef USE_GXM
 		return true;
 #else
 		return false;
@@ -134,6 +152,12 @@ static bool BackendProbe(MiniwinBackendId p_backend)
 #else
 		return false;
 #endif
+	case MINIWIN_BACKEND_GXM:
+#ifdef USE_GXM
+		return MiniwinGxm_Available();
+#else
+		return false;
+#endif
 	}
 	return false;
 }
@@ -142,9 +166,9 @@ static bool BackendProbe(MiniwinBackendId p_backend)
 // backend (enumeration and resolution both consult this).
 static bool BackendUsable(MiniwinBackendId p_backend)
 {
-	static int s_cache[3] = {-1, -1, -1};
+	static int s_cache[MINIWIN_BACKEND_COUNT] = {-1, -1, -1, -1};
 	int index = (int) p_backend;
-	if (index < 0 || index >= 3) {
+	if (index < 0 || index >= MINIWIN_BACKEND_COUNT) {
 		return false;
 	}
 	if (g_backendForcedUnusable[index]) {
@@ -163,6 +187,7 @@ bool MiniwinBackendUsable(MiniwinBackendId p_backend)
 
 // Preference order for fallback when the requested backend is unavailable.
 static const MiniwinBackendId c_fallbackOrder[] = {
+	MINIWIN_BACKEND_GXM,
 	MINIWIN_BACKEND_SDLGPU,
 	MINIWIN_BACKEND_OPENGL3,
 	MINIWIN_BACKEND_OPENGLES3,
@@ -238,6 +263,10 @@ Uint32 MiniwinBackend_PrepareWindowFlags()
 	case MINIWIN_BACKEND_OPENGLES3:
 		return MiniwinGles3_PrepareWindowFlags();
 #endif
+#ifdef USE_GXM
+	case MINIWIN_BACKEND_GXM:
+		return MiniwinGxm_PrepareWindowFlags();
+#endif
 	default:
 		return 0;
 	}
@@ -278,6 +307,11 @@ MiniwinRenderBackend* MiniwinBackend_Acquire(SDL_Window* p_window, int p_width, 
 #ifdef USE_OPENGLES3
 	case MINIWIN_BACKEND_OPENGLES3:
 		g_backend = MiniwinGles3_Create(p_window, p_width, p_height);
+		break;
+#endif
+#ifdef USE_GXM
+	case MINIWIN_BACKEND_GXM:
+		g_backend = MiniwinGxm_Create(p_window, p_width, p_height);
 		break;
 #endif
 	default:
@@ -348,6 +382,20 @@ MINIWIN_DEFINE_GUID(
 	0x01,
 	0x02
 );
+MINIWIN_DEFINE_GUID(
+	MINIWIN_GUID_BackendGxm,
+	0x682656f3,
+	0x121a,
+	0x4d97,
+	0x9a,
+	0xb2,
+	0xc5,
+	0x88,
+	0x14,
+	0x91,
+	0x01,
+	0x03
+);
 
 const GUID* MiniwinBackendGuid(MiniwinBackendId p_backend)
 {
@@ -356,6 +404,8 @@ const GUID* MiniwinBackendGuid(MiniwinBackendId p_backend)
 		return &MINIWIN_GUID_BackendOpenGl3;
 	case MINIWIN_BACKEND_OPENGLES3:
 		return &MINIWIN_GUID_BackendOpenGles3;
+	case MINIWIN_BACKEND_GXM:
+		return &MINIWIN_GUID_BackendGxm;
 	case MINIWIN_BACKEND_SDLGPU:
 	default:
 		return &MINIWIN_GUID_BackendSdlGpu;
@@ -371,6 +421,8 @@ const char* MiniwinBackendDisplayName(MiniwinBackendId p_backend)
 		return "OpenGL 3.3";
 	case MINIWIN_BACKEND_OPENGLES3:
 		return "OpenGL ES 3";
+	case MINIWIN_BACKEND_GXM:
+		return "PlayStation Vita GXM";
 	}
 	return "Renderer";
 }
@@ -392,12 +444,23 @@ bool MiniwinBackendFromGuid(const GUID* p_guid, MiniwinBackendId* p_id)
 		*p_id = MINIWIN_BACKEND_OPENGLES3;
 		return true;
 	}
+	if (*p_guid == MINIWIN_GUID_BackendGxm) {
+		*p_id = MINIWIN_BACKEND_GXM;
+		return true;
+	}
 	return false;
 }
 
 MiniwinBackendId MiniwinBackendActive()
 {
 	return ResolveBackend();
+}
+
+// Keyed on the resolved backend rather than the created object: the GXM backend sizes
+// its viewport, and so asks for the canvas, inside its own Create.
+bool MiniwinBackend_Presents2DCanvas()
+{
+	return ResolveBackend() == MINIWIN_BACKEND_GXM;
 }
 
 int MiniwinBackend_EnumDrivers(MiniwinBackendId* p_out, int p_max)
@@ -407,6 +470,7 @@ int MiniwinBackend_EnumDrivers(MiniwinBackendId* p_out, int p_max)
 	// backend that would just fall back (which would loop).
 	MiniwinBackendId ordered[] = {
 		ResolveBackend(),
+		MINIWIN_BACKEND_GXM,
 		MINIWIN_BACKEND_SDLGPU,
 		MINIWIN_BACKEND_OPENGL3,
 		MINIWIN_BACKEND_OPENGLES3,
@@ -574,6 +638,11 @@ void MiniwinBackend_Relaunch(MiniwinBackendId p_backend)
 		(void) argv;
 #elif defined(_WIN32)
 		_execv(exe, argv);
+#elif defined(__vita__)
+		// No process re-exec on the Vita: the app manager reloads this app's eboot with the
+		// rebuilt argument list (argv[0] is implicit; module_start receives the rest).
+		(void) exe;
+		sceAppMgrLoadExec("app0:eboot.bin", argv + 1, nullptr);
 #else
 		execv(exe, argv);
 #endif

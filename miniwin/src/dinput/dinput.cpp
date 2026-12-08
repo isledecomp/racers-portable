@@ -399,6 +399,49 @@ static const struct {
 	{&GUID_RyAxis, DIJOFS_RY, "Right Stick Y"},
 };
 
+// Gamepad buttons as the game sees them, in DirectInput index order. The game's default
+// joystick bindings take buttons in index order (throttle, brake, power-up, camera, HUD,
+// power slide, look back), so this order is the out-of-the-box layout, and the names are
+// what the Options -> Controls screen shows. Desktop: SDL's own 16-button order with
+// generic names (D-pad slots are suppressed, they drive the axes). Vita: a hand-picked
+// order; Start is left out because it is the pause/back key (Win32GolApp::Tick turns it
+// into Escape) and must not double as a bindable button.
+struct JoystickButtonLayout {
+	SDL_GamepadButton m_button;
+	const char* m_name;
+};
+#ifdef __vita__
+static const JoystickButtonLayout g_joystickButtons[] = {
+	{SDL_GAMEPAD_BUTTON_SOUTH, "Cross"},
+	{SDL_GAMEPAD_BUTTON_WEST, "Square"},
+	{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "L"},
+	{SDL_GAMEPAD_BUTTON_NORTH, "Triangle"},
+	{SDL_GAMEPAD_BUTTON_BACK, "Select"},
+	{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "R"},
+	{SDL_GAMEPAD_BUTTON_EAST, "Circle"},
+};
+#else
+static const JoystickButtonLayout g_joystickButtons[] = {
+	{SDL_GAMEPAD_BUTTON_SOUTH, "Btn 0"},
+	{SDL_GAMEPAD_BUTTON_EAST, "Btn 1"},
+	{SDL_GAMEPAD_BUTTON_WEST, "Btn 2"},
+	{SDL_GAMEPAD_BUTTON_NORTH, "Btn 3"},
+	{SDL_GAMEPAD_BUTTON_BACK, "Btn 4"},
+	{SDL_GAMEPAD_BUTTON_GUIDE, "Btn 5"},
+	{SDL_GAMEPAD_BUTTON_START, "Btn 6"},
+	{SDL_GAMEPAD_BUTTON_LEFT_STICK, "Btn 7"},
+	{SDL_GAMEPAD_BUTTON_RIGHT_STICK, "Btn 8"},
+	{SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, "Btn 9"},
+	{SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, "Btn 10"},
+	{SDL_GAMEPAD_BUTTON_INVALID, "Btn 11"}, // D-pad: drives lX/lY instead, see GetDeviceState
+	{SDL_GAMEPAD_BUTTON_INVALID, "Btn 12"},
+	{SDL_GAMEPAD_BUTTON_INVALID, "Btn 13"},
+	{SDL_GAMEPAD_BUTTON_INVALID, "Btn 14"},
+	{SDL_GAMEPAD_BUTTON_MISC1, "Btn 15"},
+};
+#endif
+static const int g_joystickButtonCount = (int) SDL_arraysize(g_joystickButtons);
+
 struct MiniwinInputDevice;
 
 struct MiniwinInputEffect : public IDirectInputEffect {
@@ -519,7 +562,7 @@ struct MiniwinInputDevice : public IDirectInputDevice2A {
 			break;
 		case Kind::Joystick:
 			lpDIDevCaps->dwAxes = SDL_arraysize(g_joystickAxes);
-			lpDIDevCaps->dwButtons = 16;
+			lpDIDevCaps->dwButtons = (DWORD) g_joystickButtonCount;
 			break;
 		}
 
@@ -537,7 +580,7 @@ struct MiniwinInputDevice : public IDirectInputDevice2A {
 		case Kind::Mouse:
 			return 4 * (4 + 4 * 3);
 		case Kind::Joystick:
-			return 4 * (16 + 4 * (int) SDL_arraysize(g_joystickAxes));
+			return 4 * (g_joystickButtonCount + 4 * (int) SDL_arraysize(g_joystickAxes));
 		}
 		return 0;
 	}
@@ -613,9 +656,8 @@ struct MiniwinInputDevice : public IDirectInputDevice2A {
 				}
 				break;
 			case Kind::Joystick:
-				for (int i = 0; i < 16; i++) {
-					SDL_snprintf(name, sizeof(name), "Btn %d", i);
-					if (!EmitObject(lpCallback, pvRef, GUID_Button, DIJOFS_BUTTON(i), name)) {
+				for (int i = 0; i < g_joystickButtonCount; i++) {
+					if (!EmitObject(lpCallback, pvRef, GUID_Button, DIJOFS_BUTTON(i), g_joystickButtons[i].m_name)) {
 						return DI_OK;
 					}
 				}
@@ -756,14 +798,12 @@ struct MiniwinInputDevice : public IDirectInputDevice2A {
 		state->rgdwPOV[2] = 0xFFFFFFFF;
 		state->rgdwPOV[3] = 0xFFFFFFFF;
 
-		for (int i = 0; i < 16; i++) {
-			if (i == SDL_GAMEPAD_BUTTON_DPAD_UP || i == SDL_GAMEPAD_BUTTON_DPAD_DOWN ||
-				i == SDL_GAMEPAD_BUTTON_DPAD_LEFT || i == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) {
-				// D-pad directions already drive lX/lY. Suppress all four button slots
-				// so menu navigation cannot also select an item.
-				continue;
-			}
-			state->rgbButtons[i] = SDL_GetGamepadButton(m_gamepad, (SDL_GamepadButton) i) ? 0x80 : 0x00;
+		// D-pad directions already drive lX/lY and have no button slot (INVALID), so
+		// menu navigation cannot also select an item.
+		for (int i = 0; i < g_joystickButtonCount; i++) {
+			SDL_GamepadButton button = g_joystickButtons[i].m_button;
+			state->rgbButtons[i] =
+				(button != SDL_GAMEPAD_BUTTON_INVALID && SDL_GetGamepadButton(m_gamepad, button)) ? 0x80 : 0x00;
 		}
 
 		return DI_OK;

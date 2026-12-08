@@ -124,6 +124,23 @@ static bool TouchDebugEnabled()
 	return enabled == 1;
 }
 
+// Whole-layer switch: RACERS_TOUCH=0 ignores every finger (any platform). The Vita
+// defaults to off: the port is played with its buttons and sticks, and a palm on the
+// screen must not steer; RACERS_TOUCH=1 in env.txt opts the touchscreen back in.
+static bool TouchLayerEnabled()
+{
+	static int enabled = -1;
+	if (enabled < 0) {
+		const char* env = SDL_getenv("RACERS_TOUCH");
+#ifdef __vita__
+		enabled = env && SDL_atoi(env) ? 1 : 0;
+#else
+		enabled = (env && SDL_atoi(env) == 0 && env[0] == '0') ? 0 : 1;
+#endif
+	}
+	return enabled == 1;
+}
+
 static TouchMode CurrentMode()
 {
 	// Stand-down first: Versus sessions still claim ownership (the claim brackets the
@@ -487,6 +504,9 @@ static void HandleFingerUp(const SDL_TouchFingerEvent& p_finger, bool p_canceled
 
 void MiniwinTouch_HandleEvent(const SDL_Event& p_event)
 {
+	if (!TouchLayerEnabled()) {
+		return;
+	}
 	switch (p_event.type) {
 	case SDL_EVENT_FINGER_DOWN:
 		HandleFingerDown(p_event.tfinger);
@@ -680,18 +700,24 @@ bool MiniwinTouch_GetMenuCursor(long* p_x, long* p_y, int p_logicalW, int p_logi
 	// inverting the present letterbox: menu pixels only exist inside the backend's
 	// viewport rect, so a plain window scale would drift on letterboxed displays
 	// (stretch and matched-aspect windows degenerate to the plain scale).
+	// The viewport rect shows the 2D canvas corner of the logical frame while the
+	// canvas is enabled (menus at a wide display mode), so map into that instead.
+	int canvasW = p_logicalW;
+	int canvasH = p_logicalH;
+	MiniwinGet2DCanvas(p_logicalW, p_logicalH, &canvasW, &canvasH);
+
 	float lx;
 	float ly;
 	MiniwinRenderBackend* backend = MiniwinBackend_Get();
 	if (backend && backend->m_drawableW > 0 && backend->m_drawableH > 0 && backend->m_vpW > 0 && backend->m_vpH > 0) {
 		float px = g_menuCursorNX * (float) backend->m_drawableW;
 		float py = g_menuCursorNY * (float) backend->m_drawableH;
-		lx = (px - (float) backend->m_vpX) * (float) p_logicalW / (float) backend->m_vpW;
-		ly = (py - (float) backend->m_vpY) * (float) p_logicalH / (float) backend->m_vpH;
+		lx = (px - (float) backend->m_vpX) * (float) canvasW / (float) backend->m_vpW;
+		ly = (py - (float) backend->m_vpY) * (float) canvasH / (float) backend->m_vpH;
 	}
 	else {
-		lx = g_menuCursorNX * (float) p_logicalW;
-		ly = g_menuCursorNY * (float) p_logicalH;
+		lx = g_menuCursorNX * (float) canvasW;
+		ly = g_menuCursorNY * (float) canvasH;
 	}
 
 	if (lx < 0.0f) {

@@ -263,6 +263,10 @@ MiniwinRenderBackend* MiniwinDirectDraw::GetBackend()
 			m_modeWidth ? (int) m_modeWidth : 640,
 			m_modeHeight ? (int) m_modeHeight : 480
 		);
+		if (m_backend && m_modeWidth && m_modeHeight &&
+			(m_backend->m_width != (int) m_modeWidth || m_backend->m_height != (int) m_modeHeight)) {
+			m_backend->Resize((int) m_modeWidth, (int) m_modeHeight);
+		}
 	}
 	return m_backend;
 }
@@ -298,5 +302,12 @@ HRESULT MiniwinDirectDraw::SetDisplayMode(
 	m_modeHeight = dwHeight;
 	m_modeBpp = dwBPP;
 	MINIWIN_TRACE("SetDisplayMode %ux%ux%u", dwWidth, dwHeight, dwBPP);
+	// The backend may predate the mode (the movie player creates it at 640x480 before the
+	// game sets -horzres/-vertres): its logical size follows the mode.
+	if (MiniwinRenderBackend* backend = GetBackend()) {
+		if (backend->m_width != (int) dwWidth || backend->m_height != (int) dwHeight) {
+			backend->Resize((int) dwWidth, (int) dwHeight);
+		}
+	}
 	return DD_OK;
 }

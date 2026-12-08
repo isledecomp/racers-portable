@@ -120,8 +120,83 @@ static void DisableBrowserFullscreenExit()
 }
 #endif
 
+#ifdef __vita__
+#include <psp2/kernel/processmgr.h>
+#include <psp2/power.h>
+#include <stdio.h>
+
+static FILE* g_vitaLog;
+
+// newlib's Vita heap defaults to 32 MiB; the game keeps the JAM archive, decoded textures
+// and a demuxed video in memory at once.
+extern "C" unsigned int _newlib_heap_size_user = 128 * 1024 * 1024;
+
+// [library:config] The Vita has no console: mirror SDL's log into a file next to the
+// game data so a failed launch can be diagnosed from the memory card.
+static void VitaLogToFile(void* p_userdata, int p_category, SDL_LogPriority p_priority, const char* p_message)
+{
+	FILE* log = (FILE*) p_userdata;
+	if (log) {
+		fprintf(log, "[%d] %s\n", (int) p_priority, p_message);
+		fflush(log);
+	}
+}
+#endif
+
 SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 {
+#ifdef __vita__
+	// Game data and the log live at ux0:data/racers/ (created here so the location
+	// exists on the card after a first launch, even without the data files).
+	SDL_CreateDirectory("ux0:data/racers");
+	g_vitaLog = fopen("ux0:data/racers/racers.log", "w");
+	SDL_SetLogOutputFunction(VitaLogToFile, g_vitaLog);
+	// No shell to set environment variables on the Vita: KEY=VALUE lines in
+	// ux0:data/racers/env.txt seed the RACERS_* testing aids (see CLAUDE.md).
+	if (FILE* env = fopen("ux0:data/racers/env.txt", "r")) {
+		char line[512];
+		while (fgets(line, sizeof(line), env)) {
+			char* eq = strchr(line, '=');
+			if (!eq || line[0] == '#') {
+				continue;
+			}
+			*eq = '\0';
+			char* value = eq + 1;
+			value[strcspn(value, "\r\n")] = '\0';
+			SDL_setenv_unsafe(line, value, 1);
+			SDL_Log("env: %s=%s", line, value);
+		}
+		fclose(env);
+		// Log priorities were already initialised by the SDL_Log calls above.
+		if (const char* logging = SDL_getenv("SDL_LOGGING")) {
+			SDL_SetHint(SDL_HINT_LOGGING, logging);
+			SDL_ResetLogPriorities();
+		}
+	}
+	// Stock clocks are 333/222/111 MHz (CPU/bus/GPU). Homebrew starts with the GPU at its
+	// idle 41 MHz; ask for the stock 111 MHz retail games run at (not an overclock).
+	scePowerSetGpuClockFrequency(111);
+	// RACERS_VITA_CLOCKS=cpu,bus,gpu[,xbar] (MHz) for measuring what lower clocks cost;
+	// values above stock are refused by the kernel without a plugin.
+	if (const char* clocks = SDL_getenv("RACERS_VITA_CLOCKS")) {
+		int cpu = 0, bus = 0, gpu = 0, xbar = 0;
+		if (SDL_sscanf(clocks, "%d,%d,%d,%d", &cpu, &bus, &gpu, &xbar) >= 3) {
+			scePowerSetArmClockFrequency(cpu);
+			scePowerSetBusClockFrequency(bus);
+			scePowerSetGpuClockFrequency(gpu);
+			if (xbar) {
+				scePowerSetGpuXbarClockFrequency(xbar);
+			}
+		}
+	}
+	SDL_Log(
+		"Vita clocks: cpu %d MHz, bus %d MHz, gpu %d MHz",
+		scePowerGetArmClockFrequency(),
+		scePowerGetBusClockFrequency(),
+		scePowerGetGpuClockFrequency()
+	);
+#endif
+
 	// The game thread owns the GL context; without async dispatch, macOS CGL context
 	// updates block the swapping thread until the main thread runs, which shows up as
 	// random multi-hundred-ms frame stalls.
@@ -149,6 +224,36 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	bool rendererFromCli = false;
 	bool pathFromCli = false;
 	g_commandLine[0] = '\0';
+#ifdef __vita__
+	// No command line on the Vita: RACERS_ARGS in env.txt supplies one, e.g.
+	// "--scale stretch -novideo" (space separated, no quoting).
+	// Vita defaults, placed before RACERS_ARGS so it can override them: the display mode
+	// is the screen (the race renders at 960x544; the 640x480 menus are presented
+	// through the 2D canvas, see MiniwinSet2DCanvas) and the menus are stretched to it.
+	static char vitaArgsStorage[512];
+	static char* vitaArgv[32];
+	{
+		int count = 0;
+		char* save = nullptr;
+		vitaArgv[count++] = argv[0];
+		static const char* vitaDefaults[] = {"-horzres", "960", "-vertres", "544"};
+		for (size_t i = 0; i < SDL_arraysize(vitaDefaults); i++) {
+			vitaArgv[count++] = const_cast<char*>(vitaDefaults[i]);
+		}
+		MiniwinSetScaleMode(MINIWIN_SCALE_STRETCH);
+		if (const char* extra = SDL_getenv("RACERS_ARGS")) {
+			SDL_strlcpy(vitaArgsStorage, extra, sizeof(vitaArgsStorage));
+			for (char* token = SDL_strtok_r(vitaArgsStorage, " ", &save); token && count < 31;
+				 token = SDL_strtok_r(nullptr, " ", &save)) {
+				vitaArgv[count++] = token;
+			}
+			SDL_Log("args from env.txt: %s", extra);
+		}
+		vitaArgv[count] = nullptr;
+		argv = vitaArgv;
+		argc = count;
+	}
+#endif
 	for (int i = 1; i < argc; i++) {
 		if (SDL_strcmp(argv[i], "--help") == 0) {
 			DisplayArgumentHelp();
@@ -230,7 +335,12 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 
 #ifndef __EMSCRIPTEN__
 	if (!pathFromCli && _access("lego.jam", 0) != 0) {
+#ifdef __vita__
+		// app0: holds only the eboot; the user copies the game files to the data folder.
+		const char* basePath = "ux0:data/racers/";
+#else
 		const char* basePath = SDL_GetBasePath();
+#endif
 		if (basePath) {
 #ifdef _WIN32
 			_chdir(basePath);
@@ -296,7 +406,15 @@ SDL_AppResult SDL_AppInit(void** appstate, int argc, char** argv)
 	emscripten_force_exit(0);
 	return SDL_APP_SUCCESS; // unreachable: emscripten_force_exit does not return
 #else
-	g_gameThread = SDL_CreateThread(GameThread, "GameThread", nullptr);
+	SDL_PropertiesID threadProps = SDL_CreateProperties();
+	SDL_SetPointerProperty(threadProps, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void*) GameThread);
+	SDL_SetStringProperty(threadProps, SDL_PROP_THREAD_CREATE_NAME_STRING, "GameThread");
+#ifdef __vita__
+	// SDL's Vita default is a 64 KiB thread stack; the game and the video decoder need more.
+	SDL_SetNumberProperty(threadProps, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 4 * 1024 * 1024);
+#endif
+	g_gameThread = SDL_CreateThreadWithProperties(threadProps);
+	SDL_DestroyProperties(threadProps);
 	if (!g_gameThread) {
 		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Unable to start game thread: %s", SDL_GetError());
 		return SDL_APP_FAILURE;
@@ -560,4 +678,15 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result)
 
 	MiniwinBackend_Shutdown();
 	CoUninitialize();
+#ifdef __vita__
+	// Returning into SDL_Quit and newlib's exit path crashed in system modules; leave
+	// directly, with the log closed, as Vita homebrew conventionally does.
+	SDL_Log("quit: exiting process");
+	SDL_SetLogOutputFunction(nullptr, nullptr);
+	if (g_vitaLog) {
+		fclose(g_vitaLog);
+		g_vitaLog = nullptr;
+	}
+	sceKernelExitProcess(0);
+#endif
 }

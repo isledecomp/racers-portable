@@ -38,6 +38,12 @@ target_include_directories(indeo5
   PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg-indeo5/shim"
 )
 set_target_properties(indeo5 PROPERTIES C_STANDARD 99)
+# On the Vita the decoder is the one piece of the port that runs flat out on a single
+# core (a busy 640x480 frame takes most of the 15 fps budget there at -O2), so it gets
+# -O3 whatever the build type. The other targets keep their build type's flags.
+if (VITA)
+  target_compile_options(indeo5 PRIVATE -O3)
+endif()
 if (NOT WIN32)
   # The shim's ff_thread_once is pthread_once, which glibc before 2.34 keeps in libpthread.
   find_package(Threads REQUIRED)

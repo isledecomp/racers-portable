@@ -11,9 +11,9 @@
 extern GolBmpFile g_bmpFile;
 extern GolTgaFile g_tgaFile;
 
-// [library:3d] The web links the exe and GolDP into one module, so GolDP's identical copy
-// (GOLDP 0x1002b890) serves both callers there.
-#ifndef __EMSCRIPTEN__
+// [library:3d] Static builds (web, Vita) link the exe and GolDP into one binary, so GolDP's
+// identical copy (GOLDP 0x1002b890) serves both callers there.
+#ifndef RACERS_STATIC_GOLDP
 // FUNCTION: LEGORACERS 0x004146a0
 void GolTextureList::LoadTextures()
 {

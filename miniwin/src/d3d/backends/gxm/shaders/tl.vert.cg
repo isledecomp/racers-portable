@@ -1,0 +1,21 @@
+void main(
+	float4 aPos : POSITION,
+	float4 aColor : COLOR0,
+	float4 aSpecular : COLOR1,
+	float2 aUV : TEXCOORD0,
+	uniform float2 uViewport,
+	out float4 vPosition : POSITION,
+	out float2 vUV : TEXCOORD0,
+	out float4 vColor : TEXCOORD1,
+	out float4 vSpecular : TEXCOORD2
+)
+{
+	float w = 1.0f / aPos.w;
+	float x = (aPos.x * 2.0f / uViewport.x - 1.0f) * w;
+	float y = (1.0f - aPos.y * 2.0f / uViewport.y) * w;
+	float z = (aPos.z * 2.0f - 1.0f) * w;
+	vPosition = float4(x, y, z, w);
+	vColor = aColor.bgra;
+	vSpecular = aSpecular.bgra;
+	vUV = aUV;
+}

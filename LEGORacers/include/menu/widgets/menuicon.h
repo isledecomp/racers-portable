@@ -149,6 +149,12 @@ protected:
 	undefined m_unk0x19d[0x1a0 - 0x19d];    // 0x19d
 	LegoU32 m_activeKeyCode;                // 0x1a0
 	undefined4 m_unk0x1a4;                  // 0x1a4
+
+public:
+	// [library:input] m_unk0x1a4 is the icon's activation key code, compared against
+	// every key event; the original never sets it. Gamepad-only platforms give the
+	// back arrow one (see MenuGameScreen::CreateTextButton).
+	void SetActivationKeyCode(LegoU32 p_keyCode) { m_unk0x1a4 = p_keyCode; }
 };
 
 #endif // MENUICON_H

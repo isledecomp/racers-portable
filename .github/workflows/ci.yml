@@ -88,6 +88,7 @@ jobs:
           - { name: 'MSVC (x64)', os: 'windows-latest', generator: 'Ninja' , msvc: true, vc-arch: 'amd64' }
           - { name: 'macOS',      os: 'macos-latest',   generator: 'Ninja' , brew: true }
           - { name: 'Emscripten', os: 'ubuntu-latest',  generator: 'Ninja' , emsdk: true, cmake-wrapper: 'emcmake' }
+          - { name: 'Vita',       os: 'ubuntu-latest',  generator: 'Ninja' , vita: true, cmake-args: '--toolchain $HOME/vitasdk/share/vita.toolchain.cmake' }
 
     steps:
       - name: Setup vcvars
@@ -115,11 +116,30 @@ jobs:
           brew update
           brew install cmake ninja || true
 
-      - name: Install Emscripten dependencies (apt-get)
-        if: ${{ matrix.emsdk }}
+      - name: Install Emscripten / Vita dependencies (apt-get)
+        if: ${{ matrix.emsdk || matrix.vita }}
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build
+
+      - name: Setup vitasdk
+        if: ${{ matrix.vita }}
+        env:
+          VDPM_COMMIT: 29b0e4a85a87fd0da676c0b46b6c263add6364c2
+          VITASDK_CHANNEL: '2026.08'
+          VITASDK_CHANNEL_COMMIT: 9ad04ce7203b197c5e3fbaa4dc29e332d7360e66
+        run: |
+          git clone https://github.com/vitasdk/vdpm
+          cd vdpm
+          git -c advice.detachedHead=false checkout "$VDPM_COMMIT"
+          curl -fsSLO "https://raw.githubusercontent.com/vitasdk/vitasdk.github.io/$VITASDK_CHANNEL_COMMIT/channels/$VITASDK_CHANNEL.json"
+          curl -fsSLO "https://raw.githubusercontent.com/vitasdk/vitasdk.github.io/$VITASDK_CHANNEL_COMMIT/channels/$VITASDK_CHANNEL.json.sig"
+          export VITASDK=$HOME/vitasdk
+          export VDPM_NONINTERACTIVE=1
+          export VITASDK_CHANNEL_MANIFEST="$PWD/$VITASDK_CHANNEL.json"
+          ./bootstrap-vitasdk.sh
+          echo "VITASDK=$VITASDK" >> $GITHUB_ENV
+          echo "$VITASDK/bin" >> $GITHUB_PATH
 
       - name: Setup Emscripten
         if: ${{ matrix.emsdk }}
@@ -134,6 +154,7 @@ jobs:
       - name: Configure (CMake)
         run: |
           ${{ matrix.cmake-wrapper || '' }} cmake -S . -B build -G "${{ matrix.generator }}" \
+            ${{ matrix.cmake-args || '' }} \
             -DCMAKE_BUILD_TYPE=Release \
             -DDOWNLOAD_DEPENDENCIES=ON \
             -Werror=dev
@@ -148,3 +169,7 @@ jobs:
           path: |
             build/LEGORacers*
             !build/LEGORacers*.dir
+            !build/LEGORacers.self*
+            !build/LEGORacers.vpk.out
+            !build/LEGORacers.vpk_param.sfo
+            build/*.vpk

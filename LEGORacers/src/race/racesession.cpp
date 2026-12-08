@@ -36,6 +36,7 @@
 #include "world/golworlddatabase.h"
 
 #include <memory.h>
+#include <miniwin/miniwinapp.h>
 #include <miniwin/touch.h>
 #include <mmsystem.h>
 #include <stdio.h>
@@ -423,6 +424,12 @@ void RaceSession::Run()
 	m_state = 1;
 	m_renderer->VTable0x44();
 
+	// [library:2d] The race is the only part of the game laid out for the full display
+	// mode (its HUD scales with the render target); menus, loading screens and
+	// cinematics are fixed 640x480 layouts that the backend presents cropped and
+	// scaled instead. Show the whole frame for the session, restore the canvas after.
+	MiniwinSet2DCanvas(false);
+
 	while (m_running) {
 		if (!m_golApp->Tick(this)) {
 			break;
@@ -489,6 +496,8 @@ void RaceSession::Run()
 			m_frameCount++;
 		}
 	}
+
+	MiniwinSet2DCanvas(true); // [library:2d]
 
 	m_renderer->VTable0xf4();
 	m_renderer->VTable0x38();

@@ -126,6 +126,21 @@ void MenuInputHandler::MapAllJoystickButtons()
 			for (LegoS32 j = 0; j < joystick->GetButtonCountFast(); j++) {
 				m_unk0x004[j] = 4;
 			}
+#ifdef __vita__
+			// [library:input] Vita: only Cross is "select" (4). Square is 5, backspace
+			// while a name is being edited (MenuTextField::HandleJoystickInput). Circle
+			// is 0xc, the back arrow's activation key (MenuGameScreen::CreateTextButton):
+			// 6 and 8 are focus previous/next in MenuInputDispatcher, and 7, 9, 0xa, 0xb
+			// are previous/next in the selector widgets (OptionsRowBase, MenuSelector),
+			// so Circle must not be any of those. L and R are 7 and 9, the previous/next
+			// letter while editing, like the D-pad. The rest report an event no menu
+			// widget listens to. Button order is the layout in miniwin/src/dinput/dinput.cpp.
+			static const undefined2 c_vitaMenuEvents[] = {4, 5, 7, 0xe, 0xe, 9, 0xc};
+			for (LegoS32 j = 0; j < joystick->GetButtonCountFast() && j < (LegoS32) sizeOfArray(c_vitaMenuEvents);
+				 j++) {
+				m_unk0x004[j] = c_vitaMenuEvents[j];
+			}
+#endif
 
 			joystick->SetEventMappings(m_unk0x004, NULL);
 		}

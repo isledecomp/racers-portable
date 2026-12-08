@@ -30,6 +30,36 @@ MiniwinScaleMode MiniwinGetScaleMode()
 	return g_scaleMode;
 }
 
+static const int MINIWIN_2D_CANVAS_WIDTH = 640;
+static const int MINIWIN_2D_CANVAS_HEIGHT = 480;
+static bool g_canvasEnabled = true;
+
+void MiniwinSet2DCanvas(bool p_enabled)
+{
+	g_canvasEnabled = p_enabled;
+}
+
+bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h)
+{
+	int w = p_logicalW;
+	int h = p_logicalH;
+	if (g_canvasEnabled && MiniwinBackend_Presents2DCanvas()) {
+		if (w > MINIWIN_2D_CANVAS_WIDTH) {
+			w = MINIWIN_2D_CANVAS_WIDTH;
+		}
+		if (h > MINIWIN_2D_CANVAS_HEIGHT) {
+			h = MINIWIN_2D_CANVAS_HEIGHT;
+		}
+	}
+	if (p_w) {
+		*p_w = w;
+	}
+	if (p_h) {
+		*p_h = h;
+	}
+	return w < p_logicalW || h < p_logicalH;
+}
+
 static MiniwinRenderResolution g_renderResolution = MINIWIN_RESOLUTION_NATIVE;
 
 void MiniwinSetRenderResolution(MiniwinRenderResolution p_resolution)

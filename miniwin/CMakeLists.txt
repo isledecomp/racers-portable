@@ -54,6 +54,22 @@ if(EMSCRIPTEN)
   list(REMOVE_ITEM GRAPHICS_BACKENDS USE_SDL_GPU)
 endif()
 
+# PlayStation Vita: SDL_GPU has no backend there either; the native GXM backend is the
+# only one. The shaders are tracked .gxp binaries next to their .cg sources, embedded
+# into the executable (src/d3d/backends/gxm/shaders/CMakeLists.txt).
+if(VITA)
+  list(REMOVE_ITEM GRAPHICS_BACKENDS USE_SDL_GPU)
+  list(APPEND GRAPHICS_BACKENDS USE_GXM)
+  add_subdirectory(src/d3d/backends/gxm/shaders)
+  target_sources(miniwin PRIVATE
+    src/d3d/backends/gxm/renderer.cpp
+    src/d3d/backends/gxm/gxm_memory.cpp
+    src/d3d/backends/gxm/gxm_shaders.cpp
+    src/d3d/backends/gxm/tlsf.c
+  )
+  target_link_libraries(miniwin PRIVATE SceGxm_stub SceDisplay_stub SceSysmodule_stub gxm_shaders)
+endif()
+
 if(USE_SDL_GPU IN_LIST GRAPHICS_BACKENDS)
   target_sources(miniwin PRIVATE src/d3d/backends/sdlgpu/renderer.cpp)
 endif()
