@@ -10,6 +10,8 @@ clear-logo: the "LEGO RACERS" logo on transparency.
 Writes icon0.png (128x128), pic0.png (960x544), livearea/contents/bg.png (840x500),
 startup.png (280x158), all 8-bit palette PNGs, and template.xml."""
 import os
+import struct
+import zlib
 import sys
 
 from PIL import Image, ImageFilter
@@ -38,6 +40,34 @@ def banner(cover, logo, w, h):
     return back
 
 
+def single_idat(path):
+    """Rewrite a PNG so its image data is one IDAT chunk. Pillow splits IDAT at 64 KiB;
+    the Vita shell copies such files into its appmeta cache but never shows them (a
+    single-chunk file of the same pixels works)."""
+    with open(path, "rb") as f:
+        data = f.read()
+    out = [data[:8]]
+    idat = []
+    pos = 8
+    while pos < len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        tag = data[pos + 4:pos + 8]
+        body = data[pos + 8:pos + 8 + length]
+        if tag == b"IDAT":
+            idat.append(body)
+        else:
+            if tag == b"IEND" and idat:
+                raw = zlib.decompress(b"".join(idat))
+                body_idat = zlib.compress(raw, 9)
+                out.append(struct.pack(">I", len(body_idat)) + b"IDAT" + body_idat +
+                           struct.pack(">I", zlib.crc32(b"IDAT" + body_idat) & 0xFFFFFFFF))
+                idat = []
+            out.append(data[pos:pos + 12 + length])
+        pos += 12 + length
+    with open(path, "wb") as f:
+        f.write(b"".join(out))
+
+
 def main():
     if len(sys.argv) != 3:
         print(__doc__)
@@ -61,6 +91,9 @@ def main():
     pal(banner(cover, logo, 960, 544)).save(os.path.join(OUT, "pic0.png"), optimize=True)
     pal(banner(cover, logo, 840, 500)).save(os.path.join(contents, "bg.png"), optimize=True)
     pal(banner(cover, logo, 280, 158)).save(os.path.join(contents, "startup.png"), optimize=True)
+    for name in ("icon0.png", "pic0.png", os.path.join("livearea", "contents", "bg.png"),
+                 os.path.join("livearea", "contents", "startup.png")):
+        single_idat(os.path.join(OUT, name))
     with open(os.path.join(contents, "template.xml"), "w") as f:
         f.write(
             '<?xml version="1.0" encoding="utf-8"?>\n'
