@@ -12,7 +12,10 @@ Cross-platform port (SDL3) of the [LEGO Racers decompilation](https://github.com
 
 ## Vita port documentation
 
-`docs/vita-port/devlog/` holds dated development logs (symptom → cause → fix → lesson, with
+`packaging/vita/sce_sys/` holds the LiveArea assets (`tools/vita/make_livearea.py` regenerates
+them from the cover art). They reach the device only through a VPK install, and a reinstall over
+an existing bubble keeps the app's old registration: when the LiveArea assets change in kind
+(new files, not new pixels), delete the bubble and install fresh. `docs/vita-port/devlog/` holds dated development logs (symptom → cause → fix → lesson, with
 numbers from the device). Add to them after every hardware milestone or hard-won fix; they are
 written for other Vita porting projects. `tools/vita/` has the FTP deploy script and the crash
 dump decoder; `tools/data/isextract.py` extracts the game data from the PC CD's InstallShield cab.

@@ -41,9 +41,9 @@ def banner(cover, logo, w, h):
 
 
 def single_idat(path):
-    """Rewrite a PNG so its image data is one IDAT chunk. Pillow splits IDAT at 64 KiB;
-    the Vita shell copies such files into its appmeta cache but never shows them (a
-    single-chunk file of the same pixels works)."""
+    """Rewrite a PNG so its image data is one IDAT chunk, as the system's own LiveArea
+    PNGs are (Pillow splits IDAT at 64 KiB). Not required by the shell, as far as a
+    missing-background investigation could tell; kept because it costs nothing."""
     with open(path, "rb") as f:
         data = f.read()
     out = [data[:8]]
