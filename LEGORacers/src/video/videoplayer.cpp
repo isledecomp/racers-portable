@@ -32,7 +32,7 @@ VideoContext* g_video;
 
 // BT.601 limited-range YUV410P to RGBA with nearest-neighbour chroma. The chroma terms
 // are shared by each 4x4 block, so they are computed once per four pixels of a row.
-static inline uint8_t ClampByte(int p_value)
+inline static uint8_t ClampByte(int p_value)
 {
 	return (uint8_t) (p_value < 0 ? 0 : (p_value > 255 ? 255 : p_value));
 }
@@ -160,15 +160,67 @@ int VideoPlayer::End(Win32GolApp*)
 namespace
 {
 
-// Decoded, converted frames travel from the decode thread to the presenting game thread
-// through a small ring of RGBA buffers: the decode thread owns a slot from "free" to
-// "ready", the game thread from "ready" back to "free".
+// Decoded frames travel from the decode thread to the presenting game thread through a
+// small ring of YUV buffers: the decode thread owns a slot from "free" to "ready", the
+// game thread from "ready" back to "free". The colour conversion happens on the game
+// thread, which has nothing else to do during a movie, so the decoder gets the whole
+// frame period to itself (a busy Indeo frame takes most of it on the Vita).
 const int c_frameSlotCount = 3;
 
 struct FrameSlot {
-	uint8_t* m_rgba = nullptr;
+	uint8_t* m_planes[3] = {nullptr, nullptr, nullptr}; // Y, U, V (4:1:0), tightly packed
+	int m_linesize[3] = {0, 0, 0};
+	int m_width = 0;
+	int m_height = 0;
 	Uint64 m_index = 0; // frame number in the stream, for pacing
 };
+
+bool AllocFrameSlot(FrameSlot& p_slot, int p_width, int p_height)
+{
+	int chromaWidth = (p_width + 3) / 4;
+	int chromaHeight = (p_height + 3) / 4;
+	p_slot.m_linesize[0] = p_width;
+	p_slot.m_linesize[1] = p_slot.m_linesize[2] = chromaWidth;
+	p_slot.m_planes[0] = (uint8_t*) malloc((size_t) p_width * p_height);
+	p_slot.m_planes[1] = (uint8_t*) malloc((size_t) chromaWidth * chromaHeight);
+	p_slot.m_planes[2] = (uint8_t*) malloc((size_t) chromaWidth * chromaHeight);
+	return p_slot.m_planes[0] && p_slot.m_planes[1] && p_slot.m_planes[2];
+}
+
+void FreeFrameSlot(FrameSlot& p_slot)
+{
+	for (int i = 0; i < 3; i++) {
+		free(p_slot.m_planes[i]);
+		p_slot.m_planes[i] = nullptr;
+	}
+}
+
+// Copies the decoder's planes (valid only until the next decode) into the slot.
+void CopyFrameToSlot(const Indeo5Frame& p_frame, FrameSlot& p_slot, int p_maxWidth, int p_maxHeight)
+{
+	int width = p_frame.width < p_maxWidth ? p_frame.width : p_maxWidth;
+	int height = p_frame.height < p_maxHeight ? p_frame.height : p_maxHeight;
+	int chromaWidth = (width + 3) / 4;
+	int chromaHeight = (height + 3) / 4;
+	for (int y = 0; y < height; y++) {
+		memcpy(
+			p_slot.m_planes[0] + (size_t) y * p_slot.m_linesize[0],
+			p_frame.data[0] + (size_t) y * p_frame.linesize[0],
+			width
+		);
+	}
+	for (int plane = 1; plane < 3; plane++) {
+		for (int y = 0; y < chromaHeight; y++) {
+			memcpy(
+				p_slot.m_planes[plane] + (size_t) y * p_slot.m_linesize[plane],
+				p_frame.data[plane] + (size_t) y * p_frame.linesize[plane],
+				chromaWidth
+			);
+		}
+	}
+	p_slot.m_width = width;
+	p_slot.m_height = height;
+}
 
 struct DecodeJob {
 	AviReader* m_reader = nullptr;
@@ -179,17 +231,17 @@ struct DecodeJob {
 	SDL_Semaphore* m_readySlots = nullptr;
 	SDL_AtomicInt m_stop;
 	SDL_AtomicInt m_done;
+	int m_maxWidth = 0;
+	int m_maxHeight = 0;
 	// Stats (RACERS_GL_STATS), written by the decode thread, read after it has finished
 	// a batch (racy by design: numbers for a log line, not for control flow).
 	Uint64 m_decodeNs = 0;
-	Uint64 m_convertNs = 0;
 };
 
-// Demux, decode and convert on a thread of its own: on the Vita the decode of a busy
-// Indeo frame plus the colour conversion exceed the 15 fps budget on one core, and the
-// game thread is busy pacing, presenting and draining events anyway. Audio chunks are
-// handed to the SDL stream straight from here (it is thread-safe) so the sound stays
-// ahead of the picture as it did in the single-threaded loop.
+// Demux and decode on a thread of its own: on the Vita the decode of a busy Indeo frame
+// alone takes most of the 15 fps budget on one core. Audio chunks are handed to the SDL
+// stream straight from here (it is thread-safe) so the sound stays ahead of the picture
+// as it did in the single-threaded loop.
 int DecodeThread(void* p_userdata)
 {
 	DecodeJob* job = (DecodeJob*) p_userdata;
@@ -200,7 +252,8 @@ int DecodeThread(void* p_userdata)
 	const uint8_t* data;
 	size_t size;
 	AviReader::ChunkType type;
-	while (!SDL_GetAtomicInt(&job->m_stop) && (type = job->m_reader->ReadChunk(&data, &size)) != AviReader::e_endOfFile) {
+	while (!SDL_GetAtomicInt(&job->m_stop) &&
+		   (type = job->m_reader->ReadChunk(&data, &size)) != AviReader::e_endOfFile) {
 		if (type == AviReader::e_audio) {
 			if (job->m_audio && size) {
 				SDL_PutAudioStreamData(job->m_audio, data, (int) size);
@@ -230,12 +283,10 @@ int DecodeThread(void* p_userdata)
 
 		FrameSlot& slot = job->m_slots[writeIndex];
 		writeIndex = (writeIndex + 1) % c_frameSlotCount;
-		ConvertFrameToRgba(frame, slot.m_rgba);
+		CopyFrameToSlot(frame, slot, job->m_maxWidth, job->m_maxHeight);
 		slot.m_index = frameIndex++;
 		if (stats) {
-			Uint64 t2 = SDL_GetTicksNS();
 			job->m_decodeNs += t1 - t0;
-			job->m_convertNs += t2 - t1;
 		}
 		SDL_SignalSemaphore(job->m_readySlots);
 	}
@@ -298,12 +349,14 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 	job.m_reader = &reader;
 	job.m_decoder = decoder;
 	job.m_audio = audio;
+	job.m_maxWidth = width;
+	job.m_maxHeight = height;
 	SDL_SetAtomicInt(&job.m_stop, 0);
 	SDL_SetAtomicInt(&job.m_done, 0);
-	bool slotsOk = true;
+	uint8_t* rgba = (uint8_t*) malloc((size_t) width * height * 4);
+	bool slotsOk = rgba != nullptr;
 	for (int i = 0; i < c_frameSlotCount; i++) {
-		job.m_slots[i].m_rgba = (uint8_t*) malloc((size_t) width * height * 4);
-		slotsOk = slotsOk && job.m_slots[i].m_rgba != nullptr;
+		slotsOk = AllocFrameSlot(job.m_slots[i], width, height) && slotsOk;
 	}
 	job.m_freeSlots = SDL_CreateSemaphore(c_frameSlotCount);
 	job.m_readySlots = SDL_CreateSemaphore(0);
@@ -324,10 +377,10 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 	Uint64 frameDurationNs = reader.GetFrameDurationUs() * 1000ull;
 	bool aborted = false;
 
-	// RACERS_GL_STATS=1: per-stage cost every 30 presented frames (decode / convert on
-	// the decode thread, wait / present here).
+	// RACERS_GL_STATS=1: per-stage cost every 30 presented frames (decode on the decode
+	// thread, wait / convert / present here).
 	static const bool stats = SDL_getenv("RACERS_GL_STATS") != NULL;
-	Uint64 statPresentNs = 0, statWaitNs = 0;
+	Uint64 statPresentNs = 0, statWaitNs = 0, statConvertNs = 0;
 	Uint32 statFrames = 0;
 
 	// Drain forwarded events: abort on a key or click when allowed. A quit ends
@@ -362,15 +415,15 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 #endif
 			}
 			else if (
-				p_abortableOnKey && ((event.type == SDL_EVENT_KEY_DOWN && !IsModifierKey(event.key.key)) ||
-									 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ||
-									 event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
-									 // Touch: SDL's touch->mouse synthesis is disabled, so taps skip movies
-									 // via their finger events (direct touchscreens only — a trackpad rest
-									 // must not skip).
-									 (event.type == SDL_EVENT_FINGER_DOWN &&
-									  (SDL_GetTouchDeviceType(event.tfinger.touchID) == SDL_TOUCH_DEVICE_DIRECT ||
-									   event.tfinger.touchID == MINIWIN_TOUCH_TEST_DEVICE)))
+				p_abortableOnKey &&
+				((event.type == SDL_EVENT_KEY_DOWN && !IsModifierKey(event.key.key)) ||
+				 event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+				 // Touch: SDL's touch->mouse synthesis is disabled, so taps skip movies
+				 // via their finger events (direct touchscreens only — a trackpad rest
+				 // must not skip).
+				 (event.type == SDL_EVENT_FINGER_DOWN &&
+				  (SDL_GetTouchDeviceType(event.tfinger.touchID) == SDL_TOUCH_DEVICE_DIRECT ||
+				   event.tfinger.touchID == MINIWIN_TOUCH_TEST_DEVICE)))
 			) {
 				aborted = true;
 			}
@@ -418,30 +471,40 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 		}
 
 		Uint64 t1 = stats ? SDL_GetTicksNS() : 0;
-		MiniwinBackend_PresentVideoFrame(g_video->m_window, slot.m_rgba, width, height);
-		SDL_SignalSemaphore(job.m_freeSlots);
+		Indeo5Frame frame;
+		for (int i = 0; i < 3; i++) {
+			frame.data[i] = slot.m_planes[i];
+			frame.linesize[i] = slot.m_linesize[i];
+		}
+		frame.width = slot.m_width;
+		frame.height = slot.m_height;
+		ConvertFrameToRgba(frame, rgba);
+		SDL_SignalSemaphore(job.m_freeSlots); // the slot is free as soon as it is converted
+		Uint64 t2 = stats ? SDL_GetTicksNS() : 0;
+		MiniwinBackend_PresentVideoFrame(g_video->m_window, rgba, frame.width, frame.height);
 		if (stats) {
-			Uint64 t2 = SDL_GetTicksNS();
+			Uint64 t3 = SDL_GetTicksNS();
 			statWaitNs += t1 - t0;
-			statPresentNs += t2 - t1;
+			statConvertNs += t2 - t1;
+			statPresentNs += t3 - t2;
 			if (++statFrames == 30) {
 				unsigned heapKiB = 0;
 #ifdef __vita__
 				heapKiB = (unsigned) (mallinfo().uordblks / 1024);
 #endif
 				SDL_Log(
-					"VideoPlayer: %s avg ms/frame: decode %.1f convert %.1f (decode thread) wait %.1f present %.1f "
+					"VideoPlayer: %s avg ms/frame: decode %.1f (decode thread) wait %.1f convert %.1f present %.1f "
 					"(budget %.1f), heap %u KiB",
 					p_filename,
 					job.m_decodeNs / 30.0e6,
-					job.m_convertNs / 30.0e6,
 					statWaitNs / 30.0e6,
+					statConvertNs / 30.0e6,
 					statPresentNs / 30.0e6,
 					frameDurationNs / 1.0e6,
 					heapKiB
 				);
-				job.m_decodeNs = job.m_convertNs = 0;
-				statWaitNs = statPresentNs = 0;
+				job.m_decodeNs = 0;
+				statWaitNs = statConvertNs = statPresentNs = 0;
 				statFrames = 0;
 			}
 		}
@@ -460,8 +523,9 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 		SDL_DestroySemaphore(job.m_readySlots);
 	}
 	for (int i = 0; i < c_frameSlotCount; i++) {
-		free(job.m_slots[i].m_rgba);
+		FreeFrameSlot(job.m_slots[i]);
 	}
+	free(rgba);
 
 	if (audio) {
 		SDL_DestroyAudioStream(audio);
