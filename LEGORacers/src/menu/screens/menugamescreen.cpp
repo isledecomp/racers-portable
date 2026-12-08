@@ -156,7 +156,17 @@ undefined4 MenuGameScreen::CreateTextButton(
 
 	createParams.m_stringTable = m_menuTextStrings;
 	createParams.m_stringId = p_stringId;
-	return p_source->Create(&createParams, styleEntry);
+	LegoBool32 created = p_source->Create(&createParams, styleEntry);
+#ifdef __vita__
+	// [library:input] Binding 0x3f is every screen's back arrow. The menus know a single
+	// joystick event, "select", so no gamepad button can leave a screen; on the Vita
+	// Circle reports joystick event 5 (MenuInputHandler::MapAllJoystickButtons) and the
+	// back arrow answers to it as its activation key.
+	if (created && p_event == 0x3f) {
+		p_source->SetActivationKeyCode(InputDevice::c_sourceJoystickButton | 0x5);
+	}
+#endif
+	return created;
 }
 
 // FUNCTION: LEGORACERS 0x0047fec0
