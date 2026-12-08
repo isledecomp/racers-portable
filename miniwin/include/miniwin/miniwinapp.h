@@ -58,9 +58,12 @@ MiniwinScaleMode MiniwinGetScaleMode();
 // race session disables it for its duration) a backend presents just that 640x480 corner
 // scaled into the display, and the touch/mouse cursor maps into it. A logical frame no
 // wider than the canvas is unaffected. Get fills the canvas size clamped to the logical
-// size and returns true when it is actually smaller than the logical frame.
+// size and returns true when it is actually smaller than the logical frame; it reports
+// no canvas at all unless the active render backend presents one (only GXM does), so
+// the cursor mapping never crops on a backend that shows the whole frame.
 void MiniwinSet2DCanvas(bool p_enabled);
 bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h);
+bool MiniwinBackend_Presents2DCanvas();
 
 // Internal rasterization resolution: the native drawable size (default) or the
 // game's original logical resolution (640x480) upscaled at present time.

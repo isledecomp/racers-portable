@@ -456,6 +456,13 @@ MiniwinBackendId MiniwinBackendActive()
 	return ResolveBackend();
 }
 
+// Keyed on the resolved backend rather than the created object: the GXM backend sizes
+// its viewport, and so asks for the canvas, inside its own Create.
+bool MiniwinBackend_Presents2DCanvas()
+{
+	return ResolveBackend() == MINIWIN_BACKEND_GXM;
+}
+
 int MiniwinBackend_EnumDrivers(MiniwinBackendId* p_out, int p_max)
 {
 	// Active backend first so the game's default device matching selects the running

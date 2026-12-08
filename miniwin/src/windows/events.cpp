@@ -43,7 +43,7 @@ bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h)
 {
 	int w = p_logicalW;
 	int h = p_logicalH;
-	if (g_canvasEnabled) {
+	if (g_canvasEnabled && MiniwinBackend_Presents2DCanvas()) {
 		if (w > MINIWIN_2D_CANVAS_WIDTH) {
 			w = MINIWIN_2D_CANVAS_WIDTH;
 		}
