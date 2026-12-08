@@ -1,10 +1,9 @@
 #pragma once
 
-// [library:3d] Shader programs for the GXM backend. The Cg sources live in
-// gxm_shaders.cpp; a program is obtained, in order of preference, from a .gxp cached on
-// the memory card (ux0:data/racers/shaders/<name>.gxp), or by compiling the source on the
-// device with the firmware's Cg compiler (libshacccg.suprx), after which the result is
-// written to that cache so the compiler is only needed once.
+// [library:3d] Shader programs for the GXM backend. The Cg sources are the .cg files in
+// shaders/, tracked next to the .gxp binaries they compile to (shaders/CMakeLists.txt
+// recompiles them when psp2cgc is available); the binaries are embedded into the
+// executable, so nothing is compiled or cached on the device.
 
 #include <psp2/gxm.h>
 
@@ -15,7 +14,6 @@ enum MiniwinGxmShader {
 	MINIWIN_GXM_SHADER_COUNT = 3,
 };
 
-// Returns the program (owned by this module; valid until MiniwinGxm_ReleaseShaders) or
-// nullptr with the reason logged.
+// Returns the embedded program, or nullptr with the reason logged if it fails
+// sceGxmProgramCheck.
 const SceGxmProgram* MiniwinGxm_GetShader(MiniwinGxmShader p_shader);
-void MiniwinGxm_ReleaseShaders();
