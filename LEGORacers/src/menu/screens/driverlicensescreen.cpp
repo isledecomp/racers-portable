@@ -177,7 +177,7 @@ LegoBool32 DriverLicenseScreen::Initialize(MenuGameContext* p_context, MenuScree
 	// [library:input] The platform layer always exposes a keyboard device (Start reaches
 	// the game as Escape through it), but the Vita has no keys to type a name with, so
 	// the field uses the original's joystick editing: left/right pick a letter, select
-	// accepts it, event 5 (Circle) deletes the last one.
+	// accepts it, event 5 (Square) deletes the last one.
 	m_nameEntry.HandleEditAction(4);
 #endif
 
