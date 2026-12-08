@@ -241,7 +241,7 @@ if (RACERS_BUILD_APP)
     # PlayStation Vita: build a .vpk from the executable (vitasdk's vita.cmake helpers),
     # mirroring isle-portable. UNSAFE lets the app use extended memory and the GPU driver.
     include("${VITASDK}/share/vita.cmake" REQUIRED)
-    target_link_libraries(legoracers PRIVATE ScePower_stub SceCommonDialog_stub SceIme_stub)
+    target_link_libraries(legoracers PRIVATE ScePower_stub)
     set(RACERS_VITA_TITLEID "LEGORACER" CACHE STRING "Vita title id (9 characters)")
     set(RACERS_VITA_VERSION "01.00" CACHE STRING "Vita app version (XX.YY)")
     # vita_create_self resolves a target to <bindir>/<target name>, so the ELF must carry

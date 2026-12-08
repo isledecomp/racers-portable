@@ -39,11 +39,6 @@ void MiniwinSet2DCanvas(bool p_enabled)
 	g_canvasEnabled = p_enabled;
 }
 
-bool MiniwinIs2DCanvasEnabled()
-{
-	return g_canvasEnabled;
-}
-
 bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h)
 {
 	int w = p_logicalW;
