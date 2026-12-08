@@ -491,9 +491,12 @@ LegoS32 Win32GolApp::Tick(GolAppEventHandler* p_eventHandler)
 			// Escape only, and no gamepad button reaches that path. Rewrite the gamepad
 			// event into an Escape key event so both the DirectInput keyboard buffer and
 			// the WM_CHAR synthesis below see it. The button is kept out of the joystick's
-			// button list (dinput.cpp), so it never doubles as a menu click.
+			// button list (dinput.cpp), so it never doubles as a menu click. Circle is
+			// "back" in the menus the same way (the menus map every joystick button to
+			// select); in a race, where the canvas is off, it stays the look-back button.
 			if ((event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) &&
-				event.gbutton.button == SDL_GAMEPAD_BUTTON_START) {
+				(event.gbutton.button == SDL_GAMEPAD_BUTTON_START ||
+				 (event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST && MiniwinIs2DCanvasEnabled()))) {
 				bool down = event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN;
 				SDL_Event key;
 				SDL_zero(key);

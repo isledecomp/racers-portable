@@ -61,6 +61,8 @@ MiniwinScaleMode MiniwinGetScaleMode();
 // size and returns true when it is actually smaller than the logical frame.
 void MiniwinSet2DCanvas(bool p_enabled);
 bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h);
+// True while the canvas is enabled, i.e. the game is in its menus rather than a race.
+bool MiniwinIs2DCanvasEnabled();
 
 // Internal rasterization resolution: the native drawable size (default) or the
 // game's original logical resolution (640x480) upscaled at present time.

@@ -659,8 +659,15 @@ void MiniwinTouch_TextFieldFocus(bool p_focused)
 {
 	// Only ever start SDL text input where touch is actually in use: staying an input
 	// method client has caused intermittent macOS window-server stalls during races,
-	// so desktops without touch keep the existing key-event-only path.
-	if (!g_everTouched || !g_window) {
+	// so desktops without touch keep the existing key-event-only path. The Vita has no
+	// keyboard at all, so there text input always summons the system's IME dialog
+	// (drawn by the GXM backend through sceCommonDialogUpdate).
+#ifdef __vita__
+	const bool screenKeyboard = true;
+#else
+	const bool screenKeyboard = g_everTouched;
+#endif
+	if (!screenKeyboard || !g_window) {
 		g_textFieldFocused = false;
 		return;
 	}

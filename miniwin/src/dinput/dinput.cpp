@@ -802,6 +802,13 @@ struct MiniwinInputDevice : public IDirectInputDevice2A {
 		// menu navigation cannot also select an item.
 		for (int i = 0; i < g_joystickButtonCount; i++) {
 			SDL_GamepadButton button = g_joystickButtons[i].m_button;
+#ifdef __vita__
+			// Circle is the menus' back key (win32golapp.cpp turns it into Escape there);
+			// hide it from the polled state so it does not also read as a menu click.
+			if (button == SDL_GAMEPAD_BUTTON_EAST && MiniwinIs2DCanvasEnabled()) {
+				button = SDL_GAMEPAD_BUTTON_INVALID;
+			}
+#endif
 			state->rgbButtons[i] =
 				(button != SDL_GAMEPAD_BUTTON_INVALID && SDL_GetGamepadButton(m_gamepad, button)) ? 0x80 : 0x00;
 		}
