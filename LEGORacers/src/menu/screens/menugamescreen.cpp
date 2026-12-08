@@ -160,10 +160,10 @@ undefined4 MenuGameScreen::CreateTextButton(
 #ifdef __vita__
 	// [library:input] Binding 0x3f is every screen's back arrow. The menus know a single
 	// joystick event, "select", so no gamepad button can leave a screen; on the Vita
-	// Circle reports joystick event 0xa (MenuInputHandler::MapAllJoystickButtons) and
+	// Circle reports joystick event 0xc (MenuInputHandler::MapAllJoystickButtons) and
 	// the back arrow answers to it as its activation key.
 	if (created && p_event == 0x3f) {
-		p_source->SetActivationKeyCode(InputDevice::c_sourceJoystickButton | 0xa);
+		p_source->SetActivationKeyCode(InputDevice::c_sourceJoystickButton | 0xc);
 	}
 #endif
 	return created;
