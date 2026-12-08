@@ -399,12 +399,19 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 {
 	(void) p_autoRewind; // the game never passes TRUE
 
+	// The game plays the LEGO logo (lmicmp.avi, 20 s) with p_abortableOnKey FALSE and
+	// the two intros with TRUE. The port lets a key, click, gamepad button or tap skip
+	// every movie: on a handheld an unskippable logo on each launch is a cost the
+	// original's CD drive never had to justify. RACERS_SKIP_MOVIES still drops named
+	// movies outright.
+	p_abortableOnKey = TRUE;
+
 	if (!g_video || !p_filename) {
 		return 1;
 	}
 
-	// RACERS_SKIP_MOVIES="lmicmp.avi,hvscmp.avi": skip the named movies outright, for
-	// the ones the game plays unskippably (the LEGO logo takes 20 s). -novideo skips all.
+	// RACERS_SKIP_MOVIES="lmicmp.avi,hvscmp.avi": skip the named movies outright, without
+	// a frame shown. -novideo skips all.
 	if (const char* skipList = SDL_getenv("RACERS_SKIP_MOVIES")) {
 		size_t nameLen = strlen(p_filename);
 		for (const char* p = skipList; *p;) {
