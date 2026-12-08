@@ -676,9 +676,7 @@ void SDL_AppQuit(void* appstate, SDL_AppResult result)
 		g_gameThread = nullptr;
 	}
 
-	SDL_Log("quit: game thread joined");
 	MiniwinBackend_Shutdown();
-	SDL_Log("quit: render backend shut down");
 	CoUninitialize();
 #ifdef __vita__
 	// Returning into SDL_Quit and newlib's exit path crashed in system modules; leave
