@@ -46,7 +46,13 @@ void* MiniwinGxm_MemAlloc(
 
 	*p_uid = sceKernelAllocMemBlock(p_name, p_type, p_size, nullptr);
 	if (*p_uid < 0) {
-		SDL_LogError(LOG_CATEGORY_MINIWIN, "sceKernelAllocMemBlock(%s, %u) failed: 0x%08x", p_name, (unsigned) p_size, *p_uid);
+		SDL_LogError(
+			LOG_CATEGORY_MINIWIN,
+			"sceKernelAllocMemBlock(%s, %u) failed: 0x%08x",
+			p_name,
+			(unsigned) p_size,
+			*p_uid
+		);
 		return nullptr;
 	}
 

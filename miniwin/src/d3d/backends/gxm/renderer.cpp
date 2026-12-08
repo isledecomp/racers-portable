@@ -282,9 +282,9 @@ bool MiniwinGxmBackend::Init(SDL_Window* p_window)
 	// RACERS_GXM_MSAA=0|2|4 (default 4) selects the scene anti-aliasing level.
 	if (const char* msaaEnv = getenv("RACERS_GXM_MSAA")) {
 		int samples = SDL_atoi(msaaEnv);
-		m_sceneMsaa = samples >= 4 ? SCE_GXM_MULTISAMPLE_4X
-					   : samples == 2 ? SCE_GXM_MULTISAMPLE_2X
-									  : SCE_GXM_MULTISAMPLE_NONE;
+		m_sceneMsaa = samples >= 4   ? SCE_GXM_MULTISAMPLE_4X
+					  : samples == 2 ? SCE_GXM_MULTISAMPLE_2X
+									 : SCE_GXM_MULTISAMPLE_NONE;
 	}
 
 	if (!InitContext() || !InitDisplay() || !InitShaders() || !InitFrameSlots()) {
@@ -312,7 +312,9 @@ bool MiniwinGxmBackend::Init(SDL_Window* p_window)
 		GXM_DISPLAY_HEIGHT,
 		m_sceneW,
 		m_sceneH,
-		m_sceneMsaa == SCE_GXM_MULTISAMPLE_4X ? 4 : m_sceneMsaa == SCE_GXM_MULTISAMPLE_2X ? 2 : 1,
+		m_sceneMsaa == SCE_GXM_MULTISAMPLE_4X   ? 4
+		: m_sceneMsaa == SCE_GXM_MULTISAMPLE_2X ? 2
+												: 1,
 		m_width,
 		m_height
 	);
@@ -987,30 +989,14 @@ void MiniwinGxmBackend::EnsureSceneBegun()
 	slot.m_vertexUsed = 0;
 	slot.m_indexUsed = 0;
 
-	int err = sceGxmBeginScene(
-		m_context,
-		0,
-		m_sceneTarget,
-		nullptr,
-		nullptr,
-		nullptr,
-		&m_sceneSurface,
-		&m_sceneDepthSurface
-	);
+	int err =
+		sceGxmBeginScene(m_context, 0, m_sceneTarget, nullptr, nullptr, nullptr, &m_sceneSurface, &m_sceneDepthSurface);
 	if (err < 0) {
 		SDL_LogError(LOG_CATEGORY_MINIWIN, "sceGxmBeginScene(scene) failed: 0x%08x", err);
 		return;
 	}
 	sceGxmSetViewportEnable(m_context, SCE_GXM_VIEWPORT_ENABLED);
-	sceGxmSetViewport(
-		m_context,
-		m_sceneW * 0.5f,
-		m_sceneW * 0.5f,
-		m_sceneH * 0.5f,
-		-m_sceneH * 0.5f,
-		0.5f,
-		0.5f
-	);
+	sceGxmSetViewport(m_context, m_sceneW * 0.5f, m_sceneW * 0.5f, m_sceneH * 0.5f, -m_sceneH * 0.5f, 0.5f, 0.5f);
 	m_sceneActive = true;
 }
 
@@ -1137,7 +1123,12 @@ SceGxmFragmentProgram* MiniwinGxmBackend::GetFragmentProgram(
 		&program
 	);
 	if (err < 0) {
-		SDL_LogError(LOG_CATEGORY_MINIWIN, "sceGxmShaderPatcherCreateFragmentProgram(key %08x) failed: 0x%08x", key, err);
+		SDL_LogError(
+			LOG_CATEGORY_MINIWIN,
+			"sceGxmShaderPatcherCreateFragmentProgram(key %08x) failed: 0x%08x",
+			key,
+			err
+		);
 		return nullptr;
 	}
 	m_patchedFragments.push_back({key, program});
@@ -1210,8 +1201,10 @@ void MiniwinGxmBackend::DrawInternal(
 	// Without a texture the sampled color is white, so texture ops degrade to the diffuse
 	// term rather than drawing black.
 	float ops[4] = {
-		textured ? (float) p_state.colorOp : (p_state.colorOp == MiniwinTextureOp::Texture ? 2.0f : (float) p_state.colorOp),
-		textured ? (float) p_state.alphaOp : (p_state.alphaOp == MiniwinTextureOp::Texture ? 2.0f : (float) p_state.alphaOp),
+		textured ? (float) p_state.colorOp
+				 : (p_state.colorOp == MiniwinTextureOp::Texture ? 2.0f : (float) p_state.colorOp),
+		textured ? (float) p_state.alphaOp
+				 : (p_state.alphaOp == MiniwinTextureOp::Texture ? 2.0f : (float) p_state.alphaOp),
 		p_state.specular ? 1.0f : 0.0f,
 		p_state.colorKeyTest ? 1.0f : 0.0f,
 	};
@@ -1220,7 +1213,8 @@ void MiniwinGxmBackend::DrawInternal(
 	sceGxmSetUniformDataF(fragmentUniforms, variant.m_uAlphaTest, 0, 2, alphaTest);
 
 	if (textured) {
-		SceGxmTextureFilter filter = p_state.textureLinear ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT;
+		SceGxmTextureFilter filter =
+			p_state.textureLinear ? SCE_GXM_TEXTURE_FILTER_LINEAR : SCE_GXM_TEXTURE_FILTER_POINT;
 		SceGxmTextureAddrMode addr = p_state.textureWrap ? SCE_GXM_TEXTURE_ADDR_REPEAT : SCE_GXM_TEXTURE_ADDR_CLAMP;
 		sceGxmTextureSetMinFilter(&texture->m_texture, filter);
 		sceGxmTextureSetMagFilter(&texture->m_texture, filter);
@@ -1353,7 +1347,16 @@ void MiniwinGxmBackend::DrawOverlay(
 	state.colorKeyTest = false;
 	state.colorOp = MiniwinTextureOp::Diffuse;
 	state.alphaOp = MiniwinTextureOp::Diffuse;
-	DrawInternal(state, true, (float) m_drawableW, (float) m_drawableH, p_vertices, p_vertexCount, p_indices, p_indexCount);
+	DrawInternal(
+		state,
+		true,
+		(float) m_drawableW,
+		(float) m_drawableH,
+		p_vertices,
+		p_vertexCount,
+		p_indices,
+		p_indexCount
+	);
 }
 
 // --- Present ---

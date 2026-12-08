@@ -12,7 +12,6 @@
 #include "surface/golrendertarget.h"
 
 #include <miniwin/miniwinapp.h>
-
 #include <stdlib.h>
 #include <string.h>
 

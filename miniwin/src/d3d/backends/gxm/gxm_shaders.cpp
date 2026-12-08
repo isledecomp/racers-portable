@@ -7,10 +7,11 @@
 #include <SDL3/SDL.h>
 
 // Embedded by shaders/gxm_shaders.s from the tracked .gxp files.
-extern "C" {
-extern const uint8_t _inc_tlVertexGxp[];
-extern const uint8_t _inc_tlColorFragmentGxp[];
-extern const uint8_t _inc_tlTextureFragmentGxp[];
+extern "C"
+{
+	extern const uint8_t _inc_tlVertexGxp[];
+	extern const uint8_t _inc_tlColorFragmentGxp[];
+	extern const uint8_t _inc_tlTextureFragmentGxp[];
 }
 
 struct ShaderEntry {
