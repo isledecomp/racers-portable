@@ -28,6 +28,17 @@ Place the built `LEGORacers` executable next to the game's data files (`LEGO.JAM
 
 Alt+Enter toggles fullscreen. The intro movies play from the original Indeo 5 AVIs.
 
+## PlayStation Vita
+
+The Vita build needs [vitasdk](https://vitasdk.org/):
+
+```bash
+cmake -S . -B build-vita -DCMAKE_TOOLCHAIN_FILE=$VITASDK/share/vita.toolchain.cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build-vita        # -> build-vita/LEGORacers.vpk
+```
+
+Install the VPK with VitaShell and copy the game's data files (`LEGO.JAM`, the `*.TUN` music and the `*.AVI` movies) to `ux0:data/racers/`. The log is written to `ux0:data/racers/racers.log`. There is no command line on the Vita: an optional `ux0:data/racers/env.txt` with one `KEY=VALUE` per line sets the `RACERS_*` variables listed in [CLAUDE.md](CLAUDE.md), and `RACERS_ARGS=...` passes command-line options (the defaults are `-horzres 960 -vertres 544` and `--scale stretch`; the touchscreen is off unless `RACERS_TOUCH=1`). The race renders at the full 960x544 with 4x MSAA on a native GXM backend; the menus keep their 640x480 layout, scaled. The GXM shaders are tracked as prebuilt `.gxp` files next to their `.cg` sources and are recompiled by the build when `psp2cgc` is available.
+
 ## Library substitutions
 
 To achieve our goal of platform independence, we need to replace any Windows-only libraries with platform-independent alternatives. This ensures that our codebase remains versatile and compatible across various systems. The following table serves as an overview of major libraries / subsystems and their chosen replacements.
