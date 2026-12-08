@@ -399,12 +399,14 @@ int VideoPlayer::Play(Win32GolApp* p_golApp, LPCSTR p_filename, int p_abortableO
 {
 	(void) p_autoRewind; // the game never passes TRUE
 
+#ifdef __vita__
 	// The game plays the LEGO logo (lmicmp.avi, 20 s) with p_abortableOnKey FALSE and
-	// the two intros with TRUE. The port lets a key, click, gamepad button or tap skip
+	// the two intros with TRUE. On the Vita a key, click, gamepad button or tap skips
 	// every movie: on a handheld an unskippable logo on each launch is a cost the
-	// original's CD drive never had to justify. RACERS_SKIP_MOVIES still drops named
-	// movies outright.
+	// original's CD drive never had to justify. Desktop and web keep the original's
+	// behaviour. RACERS_SKIP_MOVIES still drops named movies outright.
 	p_abortableOnKey = TRUE;
+#endif
 
 	if (!g_video || !p_filename) {
 		return 1;

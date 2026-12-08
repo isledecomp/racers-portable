@@ -41,7 +41,7 @@ cmake --build build
 - `RACERS_VSYNC=1`, `RACERS_WINDOW_TITLE=...` — vsync A/B lever; distinct window title for scripted test instances.
 - `RACERS_GXM_MSAA=0|2|4` — Vita only: scene anti-aliasing level (default 4). On the Vita, variables are read from `ux0:data/racers/env.txt` (`KEY=VALUE` per line).
 - `RACERS_VITA_CLOCKS=cpu,bus,gpu[,xbar]` — Vita only: clocks in MHz at start (stock 333,222,111), for measuring lower settings.
-- `RACERS_SKIP_MOVIES=lmicmp.avi,...` — skip the named intro movies outright, without a frame shown. Every movie, the LEGO logo included, can also be skipped in-game with any key, click, gamepad button or tap (the player ignores the game's "not abortable" flag).
+- `RACERS_SKIP_MOVIES=lmicmp.avi,...` — skip the named intro movies outright, without a frame shown. On the Vita every movie, the LEGO logo included, can also be skipped in-game with any key, click, gamepad button or tap (the player ignores the game's "not abortable" flag there).
 
 ## Player-facing options
 
