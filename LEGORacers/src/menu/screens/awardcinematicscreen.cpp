@@ -316,15 +316,15 @@ void AwardCinematicScreen::CreateWidgets()
 				driverMaterials = driverEntity->GetPrimaryMaterialTable();
 			}
 			else {
-				driverMaterials = (MaterialTable*) driverEntity->GetModel(0);
-				driverMaterials = (MaterialTable*) ((LegoU8*) driverMaterials + 4);
+				// 64-bit compatibility: the decomp adds the 32-bit offset 4 to the model pointer.
+				driverMaterials = driverEntity->GetModel(0)->GetMaterialTable();
 			}
 
 			if (swapEntity) {
 				MaterialTable* swapMaterials = swapEntity->GetPrimaryMaterialTable();
 				if (!swapMaterials) {
-					swapMaterials = (MaterialTable*) swapEntity->GetModel(0);
-					swapMaterials = (MaterialTable*) ((LegoU8*) swapMaterials + 4);
+					// 64-bit compatibility: the decomp adds the 32-bit offset 4 to the model pointer.
+					swapMaterials = swapEntity->GetModel(0)->GetMaterialTable();
 				}
 				swapMaterials->SetEntry(0, driverMaterials->GetEntry(1));
 			}
@@ -332,8 +332,8 @@ void AwardCinematicScreen::CreateWidgets()
 			if (pLegEntity) {
 				MaterialTable* pLegMaterials = pLegEntity->GetPrimaryMaterialTable();
 				if (!pLegMaterials) {
-					pLegMaterials = (MaterialTable*) pLegEntity->GetModel(0);
-					pLegMaterials = (MaterialTable*) ((LegoU8*) pLegMaterials + 4);
+					// 64-bit compatibility: the decomp adds the 32-bit offset 4 to the model pointer.
+					pLegMaterials = pLegEntity->GetModel(0)->GetMaterialTable();
 				}
 				pLegMaterials->SetEntry(0, driverMaterials->GetEntry(1));
 			}
@@ -376,11 +376,13 @@ void AwardCinematicScreen::CreateWidgets()
 							expressionIndex = ::strncmp(expressionName, g_suprzName, sizeof(GolName)) == 0 ? 5 : 0;
 						}
 
-						LegoU8* p = (LegoU8*) m_context;
-						p = *(LegoU8**) (p + 0x4b78);
-						p = *(LegoU8**) (p + 0x38);
-						((DriverPartCatalog*) p)
-							->BuildFaceExpressionName(cosmetics.m_faceIndex, expressionIndex, expressionName);
+						// 64-bit compatibility: the decomp reads this pointer chain through the 32-bit
+						// offsets 0x4b78 and 0x38.
+						m_context->m_modelBuilder.GetPartResources()->GetPartCatalog()->BuildFaceExpressionName(
+							cosmetics.m_faceIndex,
+							expressionIndex,
+							expressionName
+						);
 						animationItems[frameIndex].SetMaterial(m_renderer->FindMaterialByName(expressionName));
 					}
 				}
