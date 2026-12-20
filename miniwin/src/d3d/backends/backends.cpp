@@ -276,18 +276,44 @@ static MiniwinRenderBackend* g_backend;
 // The window the backend is bound to (for life). Kept so the renderer-switch relaunch can
 // read the live fullscreen/windowed state.
 static SDL_Window* g_backendWindow;
+// Whether this copy of miniwin created g_backend (and so deletes it on shutdown).
+static bool g_backendOwned;
+
+// On desktop miniwin is linked into both LEGORacers and the GolDP shared library, so these
+// statics exist twice. The intro movies present through LEGORacers' copy and the game draws
+// through GolDP's, and each used to create its own backend on the one window: a second GL
+// context that the first one's draws then landed in (the splash logo vanished on opengl3),
+// or a second SDL_GPU device that could not claim the window. Publish the backend in SDL's
+// global properties, which both copies share, so whichever copy asks second adopts it.
+static const char* const c_sharedBackendProperty = "miniwin.backend";
+static const char* const c_sharedBackendWindowProperty = "miniwin.backend.window";
+
+static MiniwinRenderBackend* AdoptSharedBackend()
+{
+	if (!g_backend) {
+		SDL_PropertiesID props = SDL_GetGlobalProperties();
+		g_backend = static_cast<MiniwinRenderBackend*>(SDL_GetPointerProperty(props, c_sharedBackendProperty, nullptr));
+		if (g_backend) {
+			g_backendWindow =
+				static_cast<SDL_Window*>(SDL_GetPointerProperty(props, c_sharedBackendWindowProperty, nullptr));
+			g_backendOwned = false;
+		}
+	}
+	return g_backend;
+}
 
 // The main window's live fullscreen state (a plain flag read; SDL_WINDOW_FULLSCREEN changes only
 // on the main thread during a toggle, so a one-frame-stale read from the game thread during a
 // transition is harmless). See the menu cursor in menuinputdispatcher.cpp.
 bool MiniwinApp_IsWindowFullscreen()
 {
+	AdoptSharedBackend();
 	return g_backendWindow && (SDL_GetWindowFlags(g_backendWindow) & SDL_WINDOW_FULLSCREEN) != 0;
 }
 
 MiniwinRenderBackend* MiniwinBackend_Acquire(SDL_Window* p_window, int p_width, int p_height)
 {
-	if (g_backend || !p_window) {
+	if (AdoptSharedBackend() || !p_window) {
 		return g_backend;
 	}
 
@@ -321,18 +347,30 @@ MiniwinRenderBackend* MiniwinBackend_Acquire(SDL_Window* p_window, int p_width, 
 	if (!g_backend) {
 		SDL_LogError(LOG_CATEGORY_MINIWIN, "render backend failed to initialize");
 	}
+	else {
+		g_backendOwned = true;
+		SDL_PropertiesID props = SDL_GetGlobalProperties();
+		SDL_SetPointerProperty(props, c_sharedBackendProperty, g_backend);
+		SDL_SetPointerProperty(props, c_sharedBackendWindowProperty, p_window);
+	}
 	return g_backend;
 }
 
 MiniwinRenderBackend* MiniwinBackend_Get()
 {
-	return g_backend;
+	return AdoptSharedBackend();
 }
 
 void MiniwinBackend_Shutdown()
 {
-	delete g_backend;
+	if (g_backend && g_backendOwned) {
+		SDL_PropertiesID props = SDL_GetGlobalProperties();
+		SDL_ClearProperty(props, c_sharedBackendProperty);
+		SDL_ClearProperty(props, c_sharedBackendWindowProperty);
+		delete g_backend;
+	}
 	g_backend = nullptr;
+	g_backendOwned = false;
 }
 
 // --- Backend registry: one selectable "display driver" per compiled backend ---
@@ -584,6 +622,7 @@ void MiniwinBackend_Relaunch(MiniwinBackendId p_backend)
 	// fullscreen toggle since launch must be preserved, not reverted to the original
 	// -window argument. Query the live window (main thread) and re-derive -window below.
 	bool windowed = false;
+	AdoptSharedBackend();
 	if (g_backendWindow) {
 		SDL_Window* window = g_backendWindow;
 		MiniwinApp_RunOnMainThread([window, &windowed]() {
@@ -679,9 +718,13 @@ void MiniwinBackend_PresentVideoFrame(SDL_Window* p_window, const void* p_rgba, 
 
 	// Fit the frame into the logical render rect preserving its aspect ratio (all
 	// shipped movies match the logical 640x480, so this is normally a full-rect quad).
-	// The backend letterboxes the logical rect into the window at present time.
-	float logicalW = (float) backend->m_width;
-	float logicalH = (float) backend->m_height;
+	// The backend letterboxes the logical rect into the window at present time. The backend
+	// may be the game's, already at its display mode, so fit into the presented 2D canvas.
+	int canvasW = backend->m_width;
+	int canvasH = backend->m_height;
+	MiniwinGet2DCanvas(backend->m_width, backend->m_height, &canvasW, &canvasH);
+	float logicalW = (float) canvasW;
+	float logicalH = (float) canvasH;
 	float logicalAspect = logicalW / logicalH;
 	float frameAspect = (float) p_width / (float) p_height;
 	float quadW = logicalW;
