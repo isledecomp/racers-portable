@@ -32,8 +32,8 @@ public:
 	void ComputeVisibility(const GolViewFrustum& p_view, ResultStruct* p_result) override; // vtable+0x14
 	void ComputeBoundsFromModel(LegoU32 p_index) override;                                 // vtable+0x4c
 	void ResetModelState() override;                                                       // vtable+0x54
-	GolSceneNode* GetSceneNode(LegoU32 p_arg1) override;                                   // vtable+0x58
-	void ApplyPartAnimation(LegoU32 p_arg1) override;                                      // vtable+0x5c
+	GolSceneNode* GetSceneNode(LegoU32 p_index) override;                                  // vtable+0x58
+	void ApplyPartAnimation(LegoU32 p_index) override;                                     // vtable+0x5c
 
 	void SetModel(GolModelBase* p_model, GolSceneNode* p_node, CmbModelPart* p_modelParts, LegoFloat p_modelDistance);
 	void SetNode(GolSceneNode* p_node, CmbModelPart* p_modelParts, LegoFloat p_modelDistance);
@@ -100,7 +100,7 @@ public:
 		m_flags = (m_flags & ~(c_flagPartTransition | c_flagLoopCurrentPart | c_flagPartAnimationDone)) |
 				  c_flagRestartQueuedPart | c_flagLoopQueuedPart;
 	}
-	void SetMsPerFrame(LegoFloat p_unk0xb8) { m_msPerFrame = p_unk0xb8; }
+	void SetMsPerFrame(LegoFloat p_msPerFrame) { m_msPerFrame = p_msPerFrame; }
 	void PlayPartScaled(LegoU32 p_partIndex, LegoS32 p_timeScale);
 
 private:

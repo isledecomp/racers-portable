@@ -129,7 +129,7 @@ void Win32GolApp::Initialize(const LegoChar* p_windowName, const LegoChar* p_fil
 // FUNCTION: LEGORACERS 0x004167b0
 void Win32GolApp::ShutdownDisplay()
 {
-	m_unk0x808 = 0;
+	m_displaySurface = 0;
 	m_renderer = NULL;
 
 	if (m_golDrawState && (m_golDrawState->GetFlags() & GolDrawState::c_flagCreated)) {
@@ -336,7 +336,7 @@ LegoS32 Win32GolApp::InitializeDisplay(LegoU32 p_width, LegoU32 p_height, LegoU3
 
 	GolCommonDrawState* commonState = static_cast<GolCommonDrawState*>(m_golDrawState);
 	Win32GolApp::m_renderer = commonState->m_currentRenderer;
-	m_unk0x808 = m_golDrawState->m_displaySurface ? 1 : 0;
+	m_displaySurface = m_golDrawState->m_displaySurface ? 1 : 0;
 
 	// The original forced fullscreen for hardware devices here (m_flags |= c_flagFullscreen);
 	// the portable renderers all report as hardware, which would ignore -window. The
@@ -775,10 +775,10 @@ LegoU32 Win32GolApp::BuildDrawStateFlags(LegoU32 p_flags)
 	if (p_flags & c_flagBit5) {
 		result |= GolDrawState::c_flagBit11;
 	}
-	if (p_flags & c_flagBit4) {
+	if (p_flags & c_flagZBuffer) {
 		result |= GolDrawState::c_flagZBuffer;
 	}
-	if (p_flags & c_flagBit6) {
+	if (p_flags & c_flagAntialias) {
 		result |= GolDrawState::c_flagAntialias;
 	}
 	if (p_flags & c_flagPrimaryDriver) {
@@ -796,7 +796,7 @@ LegoU32 Win32GolApp::BuildDrawStateFlags(LegoU32 p_flags)
 	if (p_flags & c_flagDeviceSelected) {
 		result |= GolDrawState::c_flagDeviceSelected;
 	}
-	if (p_flags & c_flagBit12) {
+	if (p_flags & c_flagTexturePalettes) {
 		result |= GolDrawState::c_flagTexturePalettes;
 	}
 	if (p_flags & c_flagSystemMemorySurfaces) {

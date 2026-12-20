@@ -669,8 +669,8 @@ LegoBool32 MenuScreen::CreateFramedSceneView(MenuFramedSceneView* p_source, unde
 	MenuFramedSceneView::CreateParams createParams = *sourceParams;
 	ApplyWidgetDefaults(&createParams);
 
-	if (createParams.m_unk0x84) {
-		ApplyWidgetDefaults(createParams.m_unk0x84);
+	if (createParams.m_frameParams) {
+		ApplyWidgetDefaults(createParams.m_frameParams);
 	}
 
 	createParams.m_eventCode = p_event;
@@ -778,9 +778,9 @@ LegoBool32 MenuScreen::Update(undefined4)
 }
 
 // FUNCTION: LEGORACERS 0x0046c7e0 FOLDED
-LegoBool32 MenuScreen::Draw(Rect* p_arg1, Rect* p_arg2)
+LegoBool32 MenuScreen::Draw(Rect* p_rect, Rect* p_destRect)
 {
-	m_rootIcon.Draw(p_arg1, p_arg2);
+	m_rootIcon.Draw(p_rect, p_destRect);
 	return TRUE;
 }
 

@@ -22,16 +22,16 @@ public:
 		c_flagDisplayActive = 1 << 1,
 		c_flagDeviceSelected = 1 << 2,
 		c_flagFullscreen = 1 << 3,
-		c_flagBit4 = 1 << 4,
+		c_flagZBuffer = 1 << 4,
 		c_flagBit5 = 1 << 5,
-		c_flagBit6 = 1 << 6,
+		c_flagAntialias = 1 << 6,
 		c_flagPrimaryDriver = 1 << 7,
 		c_flagBit8 = 1 << 8,
 		c_flagSelect3DDevice = 1 << 9,
 		c_flagForceSoftware = 1 << 10,
-		c_flagBit12 = 1 << 12,
+		c_flagTexturePalettes = 1 << 12,
 		c_flagSystemMemorySurfaces = 1 << 13,
-		c_flagBit14 = 1 << 14,
+		c_flagPauseRequested = 1 << 14,
 		c_flagAlphaTransparency = 1 << 15,
 		c_flagBit17 = 1 << 17,
 	};
@@ -86,7 +86,7 @@ protected:
 	GolHashTable m_hashTable;           // 0x7dc
 	GolExport* m_golExport;             // 0x800
 	GolDrawState* m_golDrawState;       // 0x804
-	undefined4 m_unk0x808;              // 0x808
+	undefined4 m_displaySurface;        // 0x808
 	GolD3DRenderDevice* m_renderer;     // 0x80c
 	LegoU32 m_width;                    // 0x810
 	LegoU32 m_height;                   // 0x814
