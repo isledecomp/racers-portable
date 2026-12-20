@@ -312,11 +312,28 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 						}
 
 						FormatTime(timeBuffer, deltaEntries[deltaIndex].m_delta);
-						renderer->DrawCString(timeBuffer, m_font, STANDINGS_X(c_deltaTimeX), y, layoutScale, layoutScale, NULL, 0);
+						renderer->DrawCString(
+							timeBuffer,
+							m_font,
+							STANDINGS_X(c_deltaTimeX),
+							y,
+							layoutScale,
+							layoutScale,
+							NULL,
+							0
+						);
 
 						if (sign == 1) {
-							renderer
-								->DrawCString(g_circuitStandingsPlusSign, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
+							renderer->DrawCString(
+								g_circuitStandingsPlusSign,
+								m_font,
+								STANDINGS_X(c_deltaSignX),
+								y,
+								layoutScale,
+								layoutScale,
+								NULL,
+								0
+							);
 						}
 						else if (sign == -1) {
 							renderer->DrawCString(
@@ -333,12 +350,22 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 					}
 					else {
 						string.CopyFromBufSelection(m_stringTable->GetStringBuffer(c_trailingStringId), 0);
-						renderer->DrawString(&string, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
+						renderer->DrawString(
+							&string,
+							m_font,
+							STANDINGS_X(c_deltaSignX),
+							y,
+							layoutScale,
+							layoutScale,
+							NULL,
+							0
+						);
 					}
 				}
 				else {
 					string.CopyFromBufSelection(m_stringTable->GetStringBuffer(c_leaderStringId), 0);
-					renderer->DrawString(&string, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
+					renderer
+						->DrawString(&string, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
 				}
 			}
 

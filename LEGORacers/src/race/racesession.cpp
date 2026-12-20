@@ -1432,12 +1432,8 @@ void RaceSession::CreateCameras()
 				);
 			}
 			else {
-				camera->SetLens(
-					m_context->m_cameraFov,
-					m_context->m_cameraNearClip,
-					m_context->m_cameraFarClip,
-					aspect
-				);
+				camera
+					->SetLens(m_context->m_cameraFov, m_context->m_cameraNearClip, m_context->m_cameraFarClip, aspect);
 			}
 
 			GolCamera* currentCamera = m_cameras[i];
