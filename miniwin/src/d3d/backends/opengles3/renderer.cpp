@@ -159,6 +159,8 @@ private:
 	GLuint m_sceneDepth = 0;
 	int m_sceneFboW = 0;
 	int m_sceneFboH = 0;
+	int m_canvasW = 0; // presented region of the logical frame (UpdateViewport)
+	int m_canvasH = 0;
 
 	bool UsesSceneFbo() const { return m_sceneFbo != 0; }
 	void EnsureSceneFbo(int p_width, int p_height);
@@ -383,13 +385,21 @@ void MiniwinGles3Backend::UpdateViewport()
 	m_drawableW = dw;
 	m_drawableH = dh;
 
+	// The presented region of the logical frame: the whole frame, or the 640x480 2D
+	// canvas corner while the game is in its menus (see MiniwinSet2DCanvas).
+	int canvasW = m_width;
+	int canvasH = m_height;
+	MiniwinGet2DCanvas(m_width, m_height, &canvasW, &canvasH);
+	m_canvasW = canvasW;
+	m_canvasH = canvasH;
+
 	int vpW = dw;
 	int vpH = dh;
 	if (MiniwinGetScaleMode() == MINIWIN_SCALE_LETTERBOX) {
-		vpH = (int) ((float) dw * (float) m_height / (float) m_width);
+		vpH = (int) ((float) dw * (float) canvasH / (float) canvasW);
 		if (vpH > dh) {
 			vpH = dh;
-			vpW = (int) ((float) dh * (float) m_width / (float) m_height);
+			vpW = (int) ((float) dh * (float) canvasW / (float) canvasH);
 		}
 	}
 	int vpX = (dw - vpW) / 2;
@@ -892,11 +902,19 @@ void MiniwinGles3Backend::Present()
 			gl.glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 			gl.glClear(GL_COLOR_BUFFER_BIT);
 		}
+		// Source: the canvas region (the logical top-left corner, which is the top of the
+		// bottom-up FBO), or the whole scene when the canvas is off or equal to the frame.
+		int srcW = m_sceneFboW;
+		int srcH = m_sceneFboH;
+		if (m_canvasW > 0 && m_canvasH > 0 && m_width > 0 && m_height > 0) {
+			srcW = (int) ((long) m_sceneFboW * m_canvasW / m_width);
+			srcH = (int) ((long) m_sceneFboH * m_canvasH / m_height);
+		}
 		gl.glBindFramebuffer(GL_READ_FRAMEBUFFER, m_sceneFbo);
 		gl.glBlitFramebuffer(
 			0,
-			0,
-			m_sceneFboW,
+			m_sceneFboH - srcH,
+			srcW,
 			m_sceneFboH,
 			m_vpX,
 			m_vpY,

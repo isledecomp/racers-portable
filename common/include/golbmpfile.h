@@ -23,6 +23,10 @@ public:
 	void LoadTiledTexture(GolTiledTexture* p_image, LegoU32 p_flags, ColorRGBA* p_colorKey) override; // vtable+0x1c
 	void LoadSurface(GolSurface* p_texture, LegoU32 p_flags, ColorRGBA* p_colorKey) override;         // vtable+0x20
 
+	// [library:2d] When set, LoadSurface upscales by the same whole-number factor on both axes
+	// (the smaller of the two) into the top-left corner, keeping the bitmap's aspect ratio.
+	static void SetUniformUpscale(LegoBool32 p_uniform);
+
 	// SYNTHETIC: GOLDP 0x1002a4d0 FOLDED
 	// SYNTHETIC: LEGORACERS 0x004016a0 FOLDED
 	// GolBmpFile::`scalar deleting destructor'

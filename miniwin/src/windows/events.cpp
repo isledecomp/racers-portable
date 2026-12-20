@@ -32,23 +32,47 @@ MiniwinScaleMode MiniwinGetScaleMode()
 
 static const int MINIWIN_2D_CANVAS_WIDTH = 640;
 static const int MINIWIN_2D_CANVAS_HEIGHT = 480;
-static bool g_canvasEnabled = true;
+// The canvas switch lives in SDL's global properties, not in a static here: on desktop
+// miniwin is linked into both LEGORacers and GolDP (a separate shared library), so a
+// static would give the game's toggles and the backend that presents the frame two
+// different copies. SDL3 is one shared module, so its properties are seen by both.
+static const char* const c_canvasDisabledProperty = "miniwin.2d_canvas.disabled";
+static const char* const c_canvasWidthProperty = "miniwin.2d_canvas.width";
+static const char* const c_canvasHeightProperty = "miniwin.2d_canvas.height";
+
+static bool CanvasEnabled()
+{
+	return !SDL_GetBooleanProperty(SDL_GetGlobalProperties(), c_canvasDisabledProperty, false);
+}
 
 void MiniwinSet2DCanvas(bool p_enabled)
 {
-	g_canvasEnabled = p_enabled;
+	SDL_PropertiesID props = SDL_GetGlobalProperties();
+	SDL_SetBooleanProperty(props, c_canvasDisabledProperty, !p_enabled);
+	SDL_ClearProperty(props, c_canvasWidthProperty);
+	SDL_ClearProperty(props, c_canvasHeightProperty);
+}
+
+void MiniwinSet2DCanvasSize(int p_width, int p_height)
+{
+	SDL_PropertiesID props = SDL_GetGlobalProperties();
+	SDL_SetNumberProperty(props, c_canvasWidthProperty, p_width);
+	SDL_SetNumberProperty(props, c_canvasHeightProperty, p_height);
 }
 
 bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h)
 {
 	int w = p_logicalW;
 	int h = p_logicalH;
-	if (g_canvasEnabled && MiniwinBackend_Presents2DCanvas()) {
-		if (w > MINIWIN_2D_CANVAS_WIDTH) {
-			w = MINIWIN_2D_CANVAS_WIDTH;
+	if (CanvasEnabled() && MiniwinBackend_Presents2DCanvas()) {
+		SDL_PropertiesID props = SDL_GetGlobalProperties();
+		int canvasW = (int) SDL_GetNumberProperty(props, c_canvasWidthProperty, MINIWIN_2D_CANVAS_WIDTH);
+		int canvasH = (int) SDL_GetNumberProperty(props, c_canvasHeightProperty, MINIWIN_2D_CANVAS_HEIGHT);
+		if (canvasW > 0 && w > canvasW) {
+			w = canvasW;
 		}
-		if (h > MINIWIN_2D_CANVAS_HEIGHT) {
-			h = MINIWIN_2D_CANVAS_HEIGHT;
+		if (canvasH > 0 && h > canvasH) {
+			h = canvasH;
 		}
 	}
 	if (p_w) {
@@ -58,6 +82,58 @@ bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h)
 		*p_h = h;
 	}
 	return w < p_logicalW || h < p_logicalH;
+}
+
+void MiniwinMapWindowToLogical(
+	float p_wx,
+	float p_wy,
+	float p_windowW,
+	float p_windowH,
+	int p_logicalW,
+	int p_logicalH,
+	float* p_x,
+	float* p_y
+)
+{
+	int canvasW = p_logicalW;
+	int canvasH = p_logicalH;
+	MiniwinGet2DCanvas(p_logicalW, p_logicalH, &canvasW, &canvasH);
+
+	// Recompute the backend's letterbox in window space rather than asking the backend:
+	// on desktop the backend lives in GolDP's copy of miniwin, not this one. The window
+	// and drawable differ only by a uniform DPI scale, so the ratios are the same.
+	float x = 0.0f;
+	float y = 0.0f;
+	if (p_windowW > 0.0f && p_windowH > 0.0f && canvasW > 0 && canvasH > 0) {
+		float vpW = p_windowW;
+		float vpH = p_windowH;
+		if (MiniwinGetScaleMode() == MINIWIN_SCALE_LETTERBOX) {
+			vpH = p_windowW * (float) canvasH / (float) canvasW;
+			if (vpH > p_windowH) {
+				vpH = p_windowH;
+				vpW = p_windowH * (float) canvasW / (float) canvasH;
+			}
+		}
+		float vpX = (p_windowW - vpW) * 0.5f;
+		float vpY = (p_windowH - vpH) * 0.5f;
+		x = (p_wx - vpX) * (float) canvasW / vpW;
+		y = (p_wy - vpY) * (float) canvasH / vpH;
+	}
+
+	if (x < 0.0f) {
+		x = 0.0f;
+	}
+	else if (x > (float) (canvasW - 1)) {
+		x = (float) (canvasW - 1);
+	}
+	if (y < 0.0f) {
+		y = 0.0f;
+	}
+	else if (y > (float) (canvasH - 1)) {
+		y = (float) (canvasH - 1);
+	}
+	*p_x = x;
+	*p_y = y;
 }
 
 static MiniwinRenderResolution g_renderResolution = MINIWIN_RESOLUTION_NATIVE;

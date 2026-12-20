@@ -59,11 +59,27 @@ MiniwinScaleMode MiniwinGetScaleMode();
 // scaled into the display, and the touch/mouse cursor maps into it. A logical frame no
 // wider than the canvas is unaffected. Get fills the canvas size clamped to the logical
 // size and returns true when it is actually smaller than the logical frame; it reports
-// no canvas at all unless the active render backend presents one (only GXM does), so
+// no canvas at all unless the active render backend presents one (all of them do), so
 // the cursor mapping never crops on a backend that shows the whole frame.
 void MiniwinSet2DCanvas(bool p_enabled);
+// Overrides the canvas size (default 640x480) until the next MiniwinSet2DCanvas call, for a
+// screen whose fixed layout was scaled up into a larger top-left region (the loading screen).
+void MiniwinSet2DCanvasSize(int p_width, int p_height);
 bool MiniwinGet2DCanvas(int p_logicalW, int p_logicalH, int* p_w, int* p_h);
 bool MiniwinBackend_Presents2DCanvas();
+// Maps a position in window pixels (0..p_windowW/H) into the presented logical space:
+// the 2D canvas while it is enabled, else the whole logical frame. Inverts the
+// backend's letterbox viewport, so the bars map to the nearest edge.
+void MiniwinMapWindowToLogical(
+	float p_wx,
+	float p_wy,
+	float p_windowW,
+	float p_windowH,
+	int p_logicalW,
+	int p_logicalH,
+	float* p_x,
+	float* p_y
+);
 
 // Internal rasterization resolution: the native drawable size (default) or the
 // game's original logical resolution (640x480) upscaled at present time.

@@ -494,11 +494,13 @@ MiniwinBackendId MiniwinBackendActive()
 	return ResolveBackend();
 }
 
-// Keyed on the resolved backend rather than the created object: the GXM backend sizes
-// its viewport, and so asks for the canvas, inside its own Create.
+// Every backend presents the canvas: at a display mode wider than 640x480 the fixed
+// 640x480 menus, loading screens and cinematics are cropped out of the logical frame
+// and scaled to the viewport. The original relied on DirectDraw switching the monitor
+// to the mode, so its menus sat in that corner of a larger screen (#26).
 bool MiniwinBackend_Presents2DCanvas()
 {
-	return ResolveBackend() == MINIWIN_BACKEND_GXM;
+	return true;
 }
 
 int MiniwinBackend_EnumDrivers(MiniwinBackendId* p_out, int p_max)
