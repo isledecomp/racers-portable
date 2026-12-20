@@ -181,23 +181,42 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 		return;
 	}
 
+	// [library:aspect] The table is laid out in fixed 640x480 pixels from the left edge, so at a
+	// larger display mode it sat small in the top-left while the title centred on the whole
+	// width. Scale the layout with the screen height and centre it horizontally.
+	LegoFloat layoutScale = 1.0f;
+	LegoS32 layoutX = 0;
+	{
+		LegoS32 screenW = static_cast<LegoS32>(renderTargetInfo->GetWidthU32());
+		LegoS32 screenH = static_cast<LegoS32>(renderTargetInfo->GetHeightU32());
+		if (screenH > 480) {
+			layoutScale = static_cast<LegoFloat>(screenH) / 480.0f;
+		}
+		layoutX = static_cast<LegoS32>((static_cast<LegoFloat>(screenW) - 640.0f * layoutScale) * 0.5f);
+		if (layoutX < 0) {
+			layoutX = 0;
+		}
+	}
+#define STANDINGS_X(p_x) (layoutX + static_cast<LegoS32>((p_x) * layoutScale))
+#define STANDINGS_Y(p_y) (static_cast<LegoU32>((p_y) * layoutScale))
+
 	if (p_showCircuitPoints) {
 		string.CopyFromBufSelection(m_stringTable->GetStringBuffer(c_titleStringId), 0);
 		m_font->MeasureString(&string, &textWidth, &textHeight);
 		renderer->DrawString(
 			&string,
 			m_font,
-			(renderTargetInfo->GetWidthU32() >> 1) - (static_cast<LegoU32>(textWidth) >> 1),
-			c_titleY,
-			1.0f,
-			1.0f,
+			(renderTargetInfo->GetWidthU32() >> 1) - (static_cast<LegoU32>(textWidth * layoutScale) >> 1),
+			STANDINGS_Y(c_titleY),
+			layoutScale,
+			layoutScale,
 			NULL,
 			0
 		);
 
 		::memset(selected, 0, sizeof(selected));
 		for (rank = 0; rank < c_racerCount; rank++) {
-			LegoU32 y = c_rowStartY + rank * c_rowStepY;
+			LegoU32 y = STANDINGS_Y(c_rowStartY + rank * c_rowStepY);
 			bestScore = 0;
 
 			for (LegoU32 i = 0; i < c_racerCount; i++) {
@@ -210,21 +229,21 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 			if (m_displayTimerMs >= c_hiddenInactiveThresholdMs ||
 				m_context->m_playerSetupSlots[selectedIndex].m_slotState) {
 				::sprintf(buffer, "%ld", rank + 1);
-				renderer->DrawCString(buffer, m_font, c_rankX, y, 1.0f, 1.0f, NULL, 0);
+				renderer->DrawCString(buffer, m_font, STANDINGS_X(c_rankX), y, layoutScale, layoutScale, NULL, 0);
 
 				renderer->DrawString(
 					&m_raceState->GetRacer(selectedIndex)->m_displayName,
 					m_font,
-					c_racerNameX,
+					STANDINGS_X(c_racerNameX),
 					y,
-					1.0f,
-					1.0f,
+					layoutScale,
+					layoutScale,
 					NULL,
 					0
 				);
 
 				::sprintf(buffer, "%ld", m_points[selectedIndex]);
-				renderer->DrawCString(buffer, m_font, c_pointsX, y, 1.0f, 1.0f, NULL, 0);
+				renderer->DrawCString(buffer, m_font, STANDINGS_X(c_pointsX), y, layoutScale, layoutScale, NULL, 0);
 			}
 
 			selected[selectedIndex] = TRUE;
@@ -246,7 +265,7 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 
 		::memset(selected, 0, sizeof(selected));
 		for (rank = 0; rank < c_racerCount; rank++) {
-			LegoU32 y = c_rowStartY + rank * c_rowStepY;
+			LegoU32 y = STANDINGS_Y(c_rowStartY + rank * c_rowStepY);
 			bestScore = 0;
 
 			for (LegoU32 i = 0; i < c_racerCount; i++) {
@@ -259,21 +278,21 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 			if (m_displayTimerMs >= c_hiddenInactiveThresholdMs ||
 				m_context->m_playerSetupSlots[selectedIndex].m_slotState) {
 				::sprintf(buffer, "%ld", rank + 1);
-				renderer->DrawCString(buffer, m_font, c_rankX, y, 1.0f, 1.0f, NULL, 0);
+				renderer->DrawCString(buffer, m_font, STANDINGS_X(c_rankX), y, layoutScale, layoutScale, NULL, 0);
 
 				renderer->DrawString(
 					&m_raceState->GetRacer(selectedIndex)->m_displayName,
 					m_font,
-					c_racerNameX,
+					STANDINGS_X(c_racerNameX),
 					y,
-					1.0f,
-					1.0f,
+					layoutScale,
+					layoutScale,
 					NULL,
 					0
 				);
 
 				::sprintf(buffer, "%ld", m_roundPoints[selectedIndex]);
-				renderer->DrawCString(buffer, m_font, c_pointsX, y, 1.0f, 1.0f, NULL, 0);
+				renderer->DrawCString(buffer, m_font, STANDINGS_X(c_pointsX), y, layoutScale, layoutScale, NULL, 0);
 
 				LegoU32 deltaIndex = 0;
 				while (deltaEntries[deltaIndex].m_racer != m_raceState->GetRacer(selectedIndex) &&
@@ -293,20 +312,20 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 						}
 
 						FormatTime(timeBuffer, deltaEntries[deltaIndex].m_delta);
-						renderer->DrawCString(timeBuffer, m_font, c_deltaTimeX, y, 1.0f, 1.0f, NULL, 0);
+						renderer->DrawCString(timeBuffer, m_font, STANDINGS_X(c_deltaTimeX), y, layoutScale, layoutScale, NULL, 0);
 
 						if (sign == 1) {
 							renderer
-								->DrawCString(g_circuitStandingsPlusSign, m_font, c_deltaSignX, y, 1.0f, 1.0f, NULL, 0);
+								->DrawCString(g_circuitStandingsPlusSign, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
 						}
 						else if (sign == -1) {
 							renderer->DrawCString(
 								g_circuitStandingsMinusSign,
 								m_font,
-								c_deltaSignX,
+								STANDINGS_X(c_deltaSignX),
 								y,
-								1.0f,
-								1.0f,
+								layoutScale,
+								layoutScale,
 								NULL,
 								0
 							);
@@ -314,18 +333,20 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 					}
 					else {
 						string.CopyFromBufSelection(m_stringTable->GetStringBuffer(c_trailingStringId), 0);
-						renderer->DrawString(&string, m_font, c_deltaSignX, y, 1.0f, 1.0f, NULL, 0);
+						renderer->DrawString(&string, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
 					}
 				}
 				else {
 					string.CopyFromBufSelection(m_stringTable->GetStringBuffer(c_leaderStringId), 0);
-					renderer->DrawString(&string, m_font, c_deltaSignX, y, 1.0f, 1.0f, NULL, 0);
+					renderer->DrawString(&string, m_font, STANDINGS_X(c_deltaSignX), y, layoutScale, layoutScale, NULL, 0);
 				}
 			}
 
 			selected[selectedIndex] = TRUE;
 		}
 	}
+#undef STANDINGS_X
+#undef STANDINGS_Y
 }
 
 // FUNCTION: LEGORACERS 0x00440860

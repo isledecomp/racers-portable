@@ -24,6 +24,10 @@ const LegoChar g_loadingScreenTickImageName[] = "tick";
 // GLOBAL: LEGORACERS 0x004bed40
 const LegoChar* g_loadScreenName = "loadscrn";
 
+// [library:2d] Whole-number factor the loading bitmap was upscaled by (see Initialize), so the
+// progress ticks grow with it. One loading screen exists at a time.
+static LegoS32 g_loadingTickScale = 1;
+
 // FUNCTION: LEGORACERS 0x0042f3b0
 LoadingScreen::LoadingScreen()
 {
@@ -173,6 +177,7 @@ void LoadingScreen::Initialize(
 		LegoS32 targetH = static_cast<LegoS32>(renderTargetInfo->GetHeightU32());
 		LegoS32 bitmapW = static_cast<LegoS32>(bmpFile.GetWidth());
 		LegoS32 bitmapH = static_cast<LegoS32>(bmpFile.GetHeight());
+		g_loadingTickScale = 1;
 		if (bitmapW > 0 && bitmapH > 0 && bitmapW <= targetW && bitmapH <= targetH) {
 			LegoS32 scale = targetW / bitmapW;
 			if (targetH / bitmapH < scale) {
@@ -180,6 +185,7 @@ void LoadingScreen::Initialize(
 			}
 			LegoS32 imageW = scale * bitmapW;
 			LegoS32 imageH = scale * bitmapH;
+			g_loadingTickScale = scale > 1 ? scale : 1;
 			if (imageW < targetW || imageH < targetH) {
 				LegoFloat scaleX = static_cast<LegoFloat>(imageW) / renderTargetWidth;
 				LegoFloat scaleY = static_cast<LegoFloat>(imageH) / renderTargetHeight;
@@ -232,10 +238,11 @@ void LoadingScreen::Draw()
 	LegoU32 count = static_cast<LegoU32>(static_cast<LegoFloat>(m_dotCount) * m_progress);
 	for (LegoU32 i = 0; i < count; i++) {
 		Rect destRect;
-		destRect.m_top = m_dotPositions[i * 2 + 1] - 8;
-		destRect.m_bottom = m_dotPositions[i * 2 + 1] + 8;
-		destRect.m_left = m_dotPositions[i * 2] - 8;
-		destRect.m_right = m_dotPositions[i * 2] + 8;
+		LegoS32 half = 8 * g_loadingTickScale; // [library:2d]
+		destRect.m_top = m_dotPositions[i * 2 + 1] - half;
+		destRect.m_bottom = m_dotPositions[i * 2 + 1] + half;
+		destRect.m_left = m_dotPositions[i * 2] - half;
+		destRect.m_right = m_dotPositions[i * 2] + half;
 
 		m_renderer->DrawImageRect(m_tickImage, 0, &destRect, NULL);
 	}
