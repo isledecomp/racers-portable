@@ -157,6 +157,16 @@ void RaceDialog::Draw()
 	const GolRenderTarget* renderTargetInfo = m_renderer->GetRenderTargetInfo();
 	DrawBackdrop();
 
+	// [library:aspect] The prompt and options are laid out at 640x480 text size around the screen
+	// centre; scale them with the screen height (and spread the lines from the centre) so the
+	// menu doesn't shrink at larger display modes.
+	LegoFloat textScale = 1.0f;
+	LegoS32 centerY = static_cast<LegoS32>(renderTargetInfo->GetHeight()) / 2;
+	if (renderTargetInfo->GetHeight() > 480) {
+		textScale = static_cast<LegoFloat>(renderTargetInfo->GetHeight()) / 480.0f;
+	}
+#define RACEDIALOG_Y(p_y) (centerY + static_cast<LegoS32>(((p_y) - centerY) * textScale))
+
 	if (m_selecting) {
 		LegoFloat blinkPhase = static_cast<LegoFloat>(static_cast<LegoS32>(m_blinkMs)) / 500.0f;
 		blinkPhase *= 6.2831855f;
@@ -186,10 +196,10 @@ void RaceDialog::Draw()
 	m_renderer->DrawString(
 		&m_prompt,
 		m_font,
-		(renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth) >> 1),
-		y,
-		1.0f,
-		1.0f,
+		(renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth * textScale) >> 1),
+		RACEDIALOG_Y(y),
+		textScale,
+		textScale,
 		NULL,
 		0
 	);
@@ -200,10 +210,10 @@ void RaceDialog::Draw()
 		m_renderer->DrawString(
 			extra,
 			m_font,
-			(renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth) >> 1),
-			y,
-			1.0f,
-			1.0f,
+			(renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth * textScale) >> 1),
+			RACEDIALOG_Y(y),
+			textScale,
+			textScale,
 			NULL,
 			0
 		);
@@ -214,7 +224,7 @@ void RaceDialog::Draw()
 		GolString* option = &m_options[i];
 		m_font->MeasureString(option, &textWidth, &textHeight);
 
-		LegoS32 x = (renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth) >> 1);
+		LegoS32 x = (renderTargetInfo->GetWidth() >> 1) - (static_cast<LegoU32>(textWidth * textScale) >> 1);
 		if (m_selecting && m_selectionIndex == i) {
 			color.m_red = 255;
 			color.m_grn = 255;
@@ -224,7 +234,7 @@ void RaceDialog::Draw()
 			m_renderer->SetAlphaOverride(selectedAlpha, c_selectedAlphaFlag);
 
 			if (m_blinkMs < c_selectedBlinkThresholdMs) {
-				m_renderer->DrawString(option, m_font, x, y, 1.0f, 1.0f, NULL, 0);
+				m_renderer->DrawString(option, m_font, x, RACEDIALOG_Y(y), textScale, textScale, NULL, 0);
 			}
 
 			m_renderer->ClearAlphaOverride();
@@ -235,7 +245,7 @@ void RaceDialog::Draw()
 			color.m_blu = 18;
 			color.m_alp = 255;
 			m_font->SetColor(color);
-			m_renderer->DrawString(option, m_font, x, y, 1.0f, 1.0f, NULL, 0);
+			m_renderer->DrawString(option, m_font, x, RACEDIALOG_Y(y), textScale, textScale, NULL, 0);
 		}
 
 		y += m_lineHeight;
@@ -246,6 +256,7 @@ void RaceDialog::Draw()
 	color.m_blu = 255;
 	color.m_alp = 255;
 	m_font->SetColor(color);
+#undef RACEDIALOG_Y
 }
 
 // FUNCTION: LEGORACERS 0x004276c0
