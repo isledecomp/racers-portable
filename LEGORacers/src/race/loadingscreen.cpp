@@ -93,8 +93,8 @@ void LoadingScreen::Initialize(
 	LegoU32 renderTargetHeightU32 = 0;
 	renderTargetWidthU32 = renderTargetInfo->GetWidthU32();
 	renderTargetHeightU32 = renderTargetInfo->GetHeightU32();
-	// [library:2d] The 640x480 loading bitmap lands in the top-left corner of a wider
-	// render target; keep the dots and the title inside that same canvas region.
+	// [library:2d] Keep the dots and the title inside the presented canvas region (the
+	// whole render target during a race session, which turns the canvas off).
 	{
 		int canvasW = (int) renderTargetWidthU32;
 		int canvasH = (int) renderTargetHeightU32;
@@ -163,6 +163,32 @@ void LoadingScreen::Initialize(
 
 	bmpFile.Open(imageName);
 	bmpFile.LoadSurface(renderTargetInfo, 0, NULL);
+	// [library:2d] LoadSurface upscales the bitmap by whole-number factors per axis, so at a
+	// display mode that isn't a multiple of its size it covers only a top-left region (1920x960
+	// at 1920x1080, leaving a black band below). Present just that region, and move the dots
+	// and the title into it.
+	{
+		LegoS32 targetW = static_cast<LegoS32>(renderTargetInfo->GetWidthU32());
+		LegoS32 targetH = static_cast<LegoS32>(renderTargetInfo->GetHeightU32());
+		LegoS32 bitmapW = static_cast<LegoS32>(bmpFile.GetWidth());
+		LegoS32 bitmapH = static_cast<LegoS32>(bmpFile.GetHeight());
+		if (bitmapW > 0 && bitmapH > 0 && bitmapW <= targetW && bitmapH <= targetH) {
+			LegoS32 imageW = (targetW / bitmapW) * bitmapW;
+			LegoS32 imageH = (targetH / bitmapH) * bitmapH;
+			if (imageW < targetW || imageH < targetH) {
+				LegoFloat scaleX = static_cast<LegoFloat>(imageW) / renderTargetWidth;
+				LegoFloat scaleY = static_cast<LegoFloat>(imageH) / renderTargetHeight;
+				for (LegoS32 i = 0; i < m_dotCount; i++) {
+					m_dotPositions[i * 2] = static_cast<LegoS32>(m_dotPositions[i * 2] * scaleX);
+					m_dotPositions[i * 2 + 1] = static_cast<LegoS32>(m_dotPositions[i * 2 + 1] * scaleY);
+				}
+				renderTargetWidth = static_cast<LegoFloat>(imageW);
+				renderTargetHeight = static_cast<LegoFloat>(imageH);
+				MiniwinSet2DCanvas(true);
+				MiniwinSet2DCanvasSize(imageW, imageH);
+			}
+		}
+	}
 	renderTargetInfo->Present(TRUE);
 	renderTargetInfo->CopyFromDisplay();
 

@@ -249,6 +249,8 @@ private:
 	SDL_GPUTexture* m_sceneDepth = nullptr;
 	int m_sceneW = 0;
 	int m_sceneH = 0;
+	int m_canvasW = 0; // presented region of the logical frame (UpdateViewport)
+	int m_canvasH = 0;
 
 	// m_vpX/Y/W/H and m_drawableW/H live in the base class. The drawable size is taken
 	// from the acquired swapchain — authoritative for the viewport and scene target;
@@ -530,13 +532,21 @@ void MiniwinSdlGpuBackend::UpdateViewport()
 		return;
 	}
 
+	// The presented region of the logical frame: the whole frame, or the 640x480 2D
+	// canvas corner while the game is in its menus (see MiniwinSet2DCanvas).
+	int canvasW = m_width;
+	int canvasH = m_height;
+	MiniwinGet2DCanvas(m_width, m_height, &canvasW, &canvasH);
+	m_canvasW = canvasW;
+	m_canvasH = canvasH;
+
 	int vpW = dw;
 	int vpH = dh;
 	if (MiniwinGetScaleMode() == MINIWIN_SCALE_LETTERBOX) {
-		vpH = (int) ((float) dw * (float) m_height / (float) m_width);
+		vpH = (int) ((float) dw * (float) canvasH / (float) canvasW);
 		if (vpH > dh) {
 			vpH = dh;
-			vpW = (int) ((float) dh * (float) m_width / (float) m_height);
+			vpW = (int) ((float) dh * (float) canvasW / (float) canvasH);
 		}
 	}
 	m_vpX = (dw - vpW) / 2;
@@ -1192,6 +1202,11 @@ void MiniwinSdlGpuBackend::Present()
 		blit.source.texture = m_sceneColor;
 		blit.source.w = (Uint32) m_sceneW;
 		blit.source.h = (Uint32) m_sceneH;
+		// Only the canvas region (the logical top-left corner) while it is enabled.
+		if (m_canvasW > 0 && m_canvasH > 0 && m_width > 0 && m_height > 0) {
+			blit.source.w = (Uint32) ((long) m_sceneW * m_canvasW / m_width);
+			blit.source.h = (Uint32) ((long) m_sceneH * m_canvasH / m_height);
+		}
 		blit.destination.texture = swapchain;
 		blit.destination.x = (Uint32) m_vpX;
 		blit.destination.y = (Uint32) m_vpY;

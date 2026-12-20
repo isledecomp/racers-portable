@@ -216,6 +216,11 @@ void RaceSession::Initialize(
 	TimeRaceManager* p_timeRaceManager
 )
 {
+	// [library:2d] The loading screen and everything after it in the session are laid
+	// out on the whole render target, like the race itself; present the whole frame
+	// from here on. Run and Shutdown restore the menu canvas.
+	MiniwinSet2DCanvas(false);
+
 	GolFileParser* parser;
 	if (p_context->m_useBinaryFiles) {
 		parser = new GolBinParser;
@@ -521,6 +526,8 @@ void RaceSession::Run()
 // FUNCTION: LEGORACERS 0x00432790
 void RaceSession::Shutdown()
 {
+	MiniwinSet2DCanvas(true); // [library:2d]
+
 	DestroyRouteRecords();
 	DestroyInput();
 	DestroyRaceContent();
@@ -1406,12 +1413,22 @@ void RaceSession::CreateCameras()
 			GolCamera* camera = m_golExport->CreateCamera();
 			m_cameras[i] = camera;
 
+			// [library:aspect] The original hard-codes a 4:3 lens (twice that for the half-height
+			// split-screen views) and narrows the split-screen FOV by 25 degrees, so any wider
+			// display mode stretches the race. Use the render target's own aspect instead, and
+			// the full FOV in split screen, as DustStormPettigrew/LR1AspectPatcher patches the
+			// original executable to do. At 4:3 this matches the original lens exactly.
+			LegoFloat aspect = 1.3333334f;
+			if (width && height) {
+				aspect = static_cast<LegoFloat>(width) / static_cast<LegoFloat>(height);
+			}
+
 			if (m_splitScreen) {
 				camera->SetLens(
-					m_context->m_cameraFov - 25.0f,
+					m_context->m_cameraFov,
 					m_context->m_cameraNearClip,
 					m_context->m_cameraFarClip,
-					2.6666667f
+					aspect * 2.0f
 				);
 			}
 			else {
@@ -1419,7 +1436,7 @@ void RaceSession::CreateCameras()
 					m_context->m_cameraFov,
 					m_context->m_cameraNearClip,
 					m_context->m_cameraFarClip,
-					1.3333334f
+					aspect
 				);
 			}
 

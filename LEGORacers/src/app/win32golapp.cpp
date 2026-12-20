@@ -424,8 +424,17 @@ void Win32GolApp::UpdateMousePosition()
 		}
 		else {
 			LegoFloat width = (LegoFloat) m_golDrawState->m_width;
-			LegoFloat xScale = (((LegoFloat) (bottomRight.x - topLeft.x))) / width;
 			LegoFloat height = (LegoFloat) m_golDrawState->m_height;
+			// [library:2d] At a wide display mode the menus are the 640x480 canvas,
+			// scaled to the window: map the cursor into that space instead.
+			{
+				int canvasW = m_golDrawState->m_width;
+				int canvasH = m_golDrawState->m_height;
+				MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
+				width = (LegoFloat) canvasW;
+				height = (LegoFloat) canvasH;
+			}
+			LegoFloat xScale = (((LegoFloat) (bottomRight.x - topLeft.x))) / width;
 			LegoFloat yScale = (LegoFloat) (bottomRight.y - topLeft.y) / height;
 #ifdef __EMSCRIPTEN__
 			// Keep DirectInput's relative mouse deltas in the same UI space as the absolute
@@ -449,8 +458,22 @@ void Win32GolApp::UpdateMousePosition()
 			if (cursorMoved) {
 				cursorPos.x -= topLeft.x;
 				cursorPos.y -= topLeft.y;
-				cursorPos.x = static_cast<LONG>(static_cast<LegoFloat>(cursorPos.x) / xScale);
-				cursorPos.y = static_cast<LONG>(static_cast<LegoFloat>(cursorPos.y) / yScale);
+				// [library:2d] Invert the present letterbox into the 2D canvas (or the
+				// whole frame during a race) rather than scaling the window plainly.
+				float logicalX;
+				float logicalY;
+				MiniwinMapWindowToLogical(
+					(float) cursorPos.x,
+					(float) cursorPos.y,
+					(float) (bottomRight.x - topLeft.x),
+					(float) (bottomRight.y - topLeft.y),
+					m_golDrawState->m_width,
+					m_golDrawState->m_height,
+					&logicalX,
+					&logicalY
+				);
+				cursorPos.x = static_cast<LONG>(logicalX);
+				cursorPos.y = static_cast<LONG>(logicalY);
 				m_eventHandler->OnCursorMoved(cursorPos.x, cursorPos.y);
 			}
 		}

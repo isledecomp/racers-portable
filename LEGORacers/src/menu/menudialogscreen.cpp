@@ -1,6 +1,8 @@
 #include "menu/menudialog.h"
 #include "menu/style/sharedmenustyletable.h"
 
+#include <miniwin/miniwinapp.h>
+
 DECOMP_SIZE_ASSERT(MenuDialog::DialogScreen, 0x74c)
 DECOMP_SIZE_ASSERT(MenuDialog::DialogScreen::CreateParams, 0x18)
 
@@ -162,6 +164,16 @@ void MenuDialog::DialogScreen::Open()
 
 	m_centerX = m_rootIcon.GetRect()->m_right >> 1;
 	m_centerY = m_rootIcon.GetRect()->m_bottom >> 1;
+	// [library:2d] Dialogs centre on the whole render target, but over the menus only
+	// the 640x480 canvas corner is presented; centre them on that canvas instead.
+	{
+		int canvasW = m_rootIcon.GetRect()->m_right;
+		int canvasH = m_rootIcon.GetRect()->m_bottom;
+		if (MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH)) {
+			m_centerX = canvasW >> 1;
+			m_centerY = canvasH >> 1;
+		}
+	}
 
 	switch (m_type) {
 	case 2:
