@@ -26,22 +26,22 @@ void GolSoftwareRenderer::SetupPipeline(RasterizerPipeline* p_buffer, GolMateria
 	GOL_FATALERROR_MESSAGE("The software renderer is not available in racers-portable");
 }
 
-void GolSoftwareRenderer::FUN_100417a0(TriangleCommand* p_cmds, LegoU32 p_count, LegoFloat)
+void GolSoftwareRenderer::SetCommandSortKeys(TriangleCommand* p_cmds, LegoU32 p_count, LegoFloat)
 {
 	GOL_FATALERROR_MESSAGE("The software renderer is not available in racers-portable");
 }
 
-void GolSoftwareRenderer::FUN_100417c0(TriangleCommand* p_cmds, LegoU32 p_count)
+void GolSoftwareRenderer::ComputeCommandDepthSortKeys(TriangleCommand* p_cmds, LegoU32 p_count)
 {
 	GOL_FATALERROR_MESSAGE("The software renderer is not available in racers-portable");
 }
 
-void GolSoftwareRenderer::FUN_10041830(LegoS32 p_count, LegoBool p_sort)
+void GolSoftwareRenderer::BuildCommandList(LegoS32 p_count, LegoBool p_sort)
 {
 	GOL_FATALERROR_MESSAGE("The software renderer is not available in racers-portable");
 }
 
-void GolSoftwareRenderer::FUN_10041a20(LegoBool p_sort)
+void GolSoftwareRenderer::DrawCommands(LegoBool p_sort)
 {
 	GOL_FATALERROR_MESSAGE("The software renderer is not available in racers-portable");
 }

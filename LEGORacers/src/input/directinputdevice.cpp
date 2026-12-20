@@ -255,7 +255,7 @@ void DirectInputDevice::SetBufferSize(undefined4 p_bufferSize)
 }
 
 // FUNCTION: LEGORACERS 0x0044ffc0
-const wchar_t* DirectInputDevice::GetControlName(undefined4 p_arg)
+const wchar_t* DirectInputDevice::GetControlName(undefined4 p_event)
 {
 	// [library:input] Names are stored in 16-bit units (see InputDevice::StoreString),
 	// so index the buffer in the same units. Axis-button events carry the axis index
@@ -263,13 +263,13 @@ const wchar_t* DirectInputDevice::GetControlName(undefined4 p_arg)
 	// original only ever displayed axis X (event 0), where the difference is
 	// invisible; the shift makes axis Y (the analog throttle label) resolve too.
 	const LegoU16* names = (const LegoU16*) m_stringBuffer;
-	switch (GetKeySource(p_arg)) {
+	switch (GetKeySource(p_event)) {
 	case c_sourceKeyboard:
 	case c_sourceMouse:
 	case c_sourceJoystickButton:
-		return (const wchar_t*) &names[m_buttonNameIndices[LOWORD(p_arg)]];
+		return (const wchar_t*) &names[m_buttonNameIndices[LOWORD(p_event)]];
 	case c_sourceJoystickAxisButton:
-		return (const wchar_t*) &names[m_axisNameIndices[(p_arg & 0xfffe) >> 1]];
+		return (const wchar_t*) &names[m_axisNameIndices[(p_event & 0xfffe) >> 1]];
 	default:
 		return NULL;
 	}
