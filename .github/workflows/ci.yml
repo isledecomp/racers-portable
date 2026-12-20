@@ -168,6 +168,9 @@ jobs:
           name: legoracers-${{ matrix.name }}
           path: |
             build/LEGORacers*
+            build/*.dll
+            build/*.dylib
+            build/*.so*
             !build/LEGORacers*.dir
             !build/LEGORacers.self*
             !build/LEGORacers.vpk.out

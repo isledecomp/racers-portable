@@ -77,6 +77,12 @@ set(RACERS_EMSCRIPTEN_HOST "" CACHE STRING "Host URL for Emscripten data streami
 # Vita homebrew links statically (no shared-library loader for app code), like isle-portable.
 cmake_dependent_option(BUILD_SHARED_LIBS "Build goldp as a shared library" ON "NOT EMSCRIPTEN;NOT VITA" OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" CACHE PATH "Directory where to put executables and dll")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}" CACHE PATH "Directory where to put shared libraries")
+if (APPLE)
+  set(CMAKE_BUILD_RPATH "@loader_path")
+else()
+  set(CMAKE_BUILD_RPATH_USE_ORIGIN ON)
+endif()
 
 if (NOT DEFINED CMAKE_POSITION_INDEPENDENT_CODE AND NOT VITA)
   set(CMAKE_POSITION_INDEPENDENT_CODE ON)
