@@ -4,6 +4,8 @@
 #include "render/rectangle.h"
 #include "surface/golrendertarget.h"
 
+#include <miniwin/miniwinapp.h>
+
 // FUNCTION: LEGORACERS 0x004a3280
 CutsceneVisual::CutsceneVisual()
 {
@@ -149,6 +151,16 @@ void CutsceneVisual::Draw(GolD3DRenderDevice* p_renderer)
 		LegoS32 sourceHeight;
 		LegoS32 renderTargetWidth = p_renderer->GetRenderTargetInfo()->GetWidth();
 		LegoS32 renderTargetHeight = p_renderer->GetRenderTargetInfo()->GetHeight();
+		// [library:2d] Cutscene visuals (the circuit intro text, for one) are placed in fractions
+		// of the screen; over the menus only the 640x480 canvas is presented, so lay them out in
+		// that region or anything placed past it never shows.
+		{
+			int canvasW = renderTargetWidth;
+			int canvasH = renderTargetHeight;
+			MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
+			renderTargetWidth = canvasW;
+			renderTargetHeight = canvasH;
+		}
 		LegoFloat width = static_cast<LegoFloat>(renderTargetWidth);
 		LegoFloat height = static_cast<LegoFloat>(renderTargetHeight);
 
