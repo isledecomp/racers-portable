@@ -162,19 +162,24 @@ void LoadingScreen::Initialize(
 	}
 
 	bmpFile.Open(imageName);
+	// [library:2d] Upscale the bitmap by one whole-number factor on both axes so it keeps the
+	// retail 4:3 shape (1280x960 at 1920x1080), present just that region pillarboxed like the
+	// menus, and move the dots and the title into it.
+	GolBmpFile::SetUniformUpscale(TRUE);
 	bmpFile.LoadSurface(renderTargetInfo, 0, NULL);
-	// [library:2d] LoadSurface upscales the bitmap by whole-number factors per axis, so at a
-	// display mode that isn't a multiple of its size it covers only a top-left region (1920x960
-	// at 1920x1080, leaving a black band below). Present just that region, and move the dots
-	// and the title into it.
+	GolBmpFile::SetUniformUpscale(FALSE);
 	{
 		LegoS32 targetW = static_cast<LegoS32>(renderTargetInfo->GetWidthU32());
 		LegoS32 targetH = static_cast<LegoS32>(renderTargetInfo->GetHeightU32());
 		LegoS32 bitmapW = static_cast<LegoS32>(bmpFile.GetWidth());
 		LegoS32 bitmapH = static_cast<LegoS32>(bmpFile.GetHeight());
 		if (bitmapW > 0 && bitmapH > 0 && bitmapW <= targetW && bitmapH <= targetH) {
-			LegoS32 imageW = (targetW / bitmapW) * bitmapW;
-			LegoS32 imageH = (targetH / bitmapH) * bitmapH;
+			LegoS32 scale = targetW / bitmapW;
+			if (targetH / bitmapH < scale) {
+				scale = targetH / bitmapH;
+			}
+			LegoS32 imageW = scale * bitmapW;
+			LegoS32 imageH = scale * bitmapH;
 			if (imageW < targetW || imageH < targetH) {
 				LegoFloat scaleX = static_cast<LegoFloat>(imageW) / renderTargetWidth;
 				LegoFloat scaleY = static_cast<LegoFloat>(imageH) / renderTargetHeight;

@@ -343,6 +343,14 @@ void GolBmpFile::ReadHeader()
 	}
 }
 
+// [library:2d]
+static LegoBool32 g_uniformUpscale = FALSE;
+
+void GolBmpFile::SetUniformUpscale(LegoBool32 p_uniform)
+{
+	g_uniformUpscale = p_uniform;
+}
+
 // FUNCTION: GOLDP 0x100197a0
 // FUNCTION: LEGORACERS 0x004021d0
 void GolBmpFile::LoadSurface(GolSurface* p_texture, LegoU32 p_flags, ColorRGBA* p_colorKey)
@@ -360,6 +368,16 @@ void GolBmpFile::LoadSurface(GolSurface* p_texture, LegoU32 p_flags, ColorRGBA* 
 		heightScale = p_texture->GetHeight() / m_height;
 	}
 	LegoU32 scaledHeight = m_height * heightScale;
+	// [library:2d] Uniform mode: one factor for both axes, and rows widened only to that size.
+	LegoU32 upscaledRowWidth = p_texture->GetWidth();
+	if (g_uniformUpscale) {
+		if (widthScale > heightScale) {
+			widthScale = heightScale;
+		}
+		heightScale = widthScale;
+		scaledHeight = m_height * heightScale;
+		upscaledRowWidth = m_width * widthScale;
+	}
 
 	format = p_texture->GetTextureFormat();
 	SetupPixelConversion(format, p_colorKey);
@@ -468,7 +486,7 @@ void GolBmpFile::LoadSurface(GolSurface* p_texture, LegoU32 p_flags, ColorRGBA* 
 
 			ConvertRow(rowBuffer, pixels, format);
 			if (widthScale > 1) {
-				UpscaleRow(pixels, widthScale, p_texture->GetWidth(), format.m_bitsPerPixel);
+				UpscaleRow(pixels, widthScale, upscaledRowWidth, format.m_bitsPerPixel);
 			}
 
 			for (LegoS32 repeat = 1; repeat < heightScale; repeat++) {
@@ -513,7 +531,7 @@ void GolBmpFile::LoadSurface(GolSurface* p_texture, LegoU32 p_flags, ColorRGBA* 
 
 			ConvertRow(rowBuffer, pixels, format);
 			if (widthScale > 1) {
-				UpscaleRow(pixels, widthScale, p_texture->GetWidth(), format.m_bitsPerPixel);
+				UpscaleRow(pixels, widthScale, upscaledRowWidth, format.m_bitsPerPixel);
 			}
 
 			for (LegoS32 repeat = 1; repeat < heightScale; repeat++) {
