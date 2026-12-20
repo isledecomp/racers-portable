@@ -10,8 +10,18 @@ DECOMP_SIZE_ASSERT(GolBillboardEx, 0x4c)
 // GLOBAL: GOLDP 0x10063570
 GolVec3 GolBillboard::g_billboardPositions[4];
 
+#ifdef COMPAT_MODE
+// [library:3d] The original fills these in at startup through a .CRT$XCU entry
+// (InitializeTexCoords below). GCC and Clang never walk .CRT$XCU, and on a current MSVC
+// build neither that entry nor a static-initializer stand-in took effect, leaving every
+// coordinate zero so each billboard sampled a single texel. Start them with the values
+// InitializeTexCoords sets.
+// GLOBAL: GOLDP 0x100635a0
+GolVec2 GolBillboard::g_billboardTexCoords[4] = {{0.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}};
+#else
 // GLOBAL: GOLDP 0x100635a0
 GolVec2 GolBillboard::g_billboardTexCoords[4];
+#endif
 
 // GLOBAL: GOLDP 0x1005ca4c
 LegoU32 GolBillboard::g_billboardColors[4] = {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
@@ -26,14 +36,6 @@ extern const LegoFloat g_billboardTexCoordMax = 1.0f;
 // GLOBAL: GOLDP 0x1005c010
 GolBillboardInitializerFunction g_billboardTexCoordInit = &GolBillboard::InitializeTexCoords;
 #pragma data_seg()
-
-#ifdef COMPAT_MODE
-// [library:3d] Only the MSVC CRT walks .CRT$XCU and calls the registered pointer; on
-// other toolchains it is never invoked, leaving the shared billboard texture
-// coordinates zeroed (every billboard would sample a single texel). Run it as an
-// ordinary static initializer instead.
-static const bool g_billboardTexCoordInitRan = (GolBillboard::InitializeTexCoords(), true);
-#endif
 
 // FUNCTION: GOLDP 0x10014e20
 void GolBillboard::InitializeTexCoords()
