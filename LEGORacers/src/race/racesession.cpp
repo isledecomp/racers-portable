@@ -1413,10 +1413,9 @@ void RaceSession::CreateCameras()
 			GolCamera* camera = m_golExport->CreateCamera();
 			m_cameras[i] = camera;
 
-			// [library:aspect] The original hard-codes a 4:3 lens (twice that for the half-height
-			// split-screen views) and narrows the split-screen FOV by 25 degrees, so any wider
-			// display mode stretches the race. Use the render target's own aspect instead, and
-			// the full FOV in split screen, as DustStormPettigrew/LR1AspectPatcher patches the
+			// [library:3d] The original hard-codes a 4:3 lens (twice that for the half-height
+			// split-screen views), so any wider display mode stretches the race. Use the render
+			// target's own aspect instead, as DustStormPettigrew/LR1AspectPatcher patches the
 			// original executable to do. At 4:3 this matches the original lens exactly.
 			LegoFloat aspect = 1.3333334f;
 			if (width && height) {
@@ -1425,7 +1424,7 @@ void RaceSession::CreateCameras()
 
 			if (m_splitScreen) {
 				camera->SetLens(
-					m_context->m_cameraFov,
+					m_context->m_cameraFov - 25.0f,
 					m_context->m_cameraNearClip,
 					m_context->m_cameraFarClip,
 					aspect * 2.0f

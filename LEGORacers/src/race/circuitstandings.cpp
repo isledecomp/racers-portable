@@ -181,7 +181,7 @@ void CircuitStandings::Draw(LegoBool32 p_showCircuitPoints)
 		return;
 	}
 
-	// [library:aspect] The table is laid out in fixed 640x480 pixels from the left edge, so at a
+	// [library:2d] The table is laid out in fixed 640x480 pixels from the left edge, so at a
 	// larger display mode it sat small in the top-left while the title centred on the whole
 	// width. Scale the layout with the screen height and centre it horizontally.
 	LegoFloat layoutScale = 1.0f;

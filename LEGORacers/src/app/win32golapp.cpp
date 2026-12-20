@@ -441,7 +441,13 @@ void Win32GolApp::UpdateMousePosition()
 			// cursor (window space scaled by xScale/yScale). The web menu cursor follows the
 			// absolute position, but menu widgets still read these deltas, so leaving them in
 			// raw window space would scale drag input by the fill factor.
-			MiniwinInput_SetMouseScale(1.0f / xScale, 1.0f / yScale);
+			if (MiniwinGetScaleMode() == MINIWIN_SCALE_LETTERBOX) {
+				LegoFloat scale = xScale < yScale ? xScale : yScale;
+				MiniwinInput_SetMouseScale(1.0f / scale, 1.0f / scale);
+			}
+			else {
+				MiniwinInput_SetMouseScale(1.0f / xScale, 1.0f / yScale);
+			}
 #endif
 			// [library:input] Assert the polled OS cursor only when it actually moved —
 			// the original's updates came from mouse-move messages. On touch-only devices

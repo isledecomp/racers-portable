@@ -157,7 +157,7 @@ void RaceDialog::Draw()
 	const GolRenderTarget* renderTargetInfo = m_renderer->GetRenderTargetInfo();
 	DrawBackdrop();
 
-	// [library:aspect] The prompt and options are laid out at 640x480 text size around the screen
+	// [library:2d] The prompt and options are laid out at 640x480 text size around the screen
 	// centre; scale them with the screen height (and spread the lines from the centre) so the
 	// menu doesn't shrink at larger display modes.
 	LegoFloat textScale = 1.0f;

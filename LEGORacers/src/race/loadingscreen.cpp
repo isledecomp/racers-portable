@@ -25,8 +25,8 @@ const LegoChar g_loadingScreenTickImageName[] = "tick";
 const LegoChar* g_loadScreenName = "loadscrn";
 
 // [library:2d] Whole-number factor the loading bitmap was upscaled by (see Initialize), so the
-// progress ticks grow with it. One loading screen exists at a time.
-static LegoS32 g_loadingTickScale = 1;
+// progress ticks and the title grow with it. One loading screen exists at a time.
+static LegoS32 g_loadingImageScale = 1;
 
 // FUNCTION: LEGORACERS 0x0042f3b0
 LoadingScreen::LoadingScreen()
@@ -177,7 +177,7 @@ void LoadingScreen::Initialize(
 		LegoS32 targetH = static_cast<LegoS32>(renderTargetInfo->GetHeightU32());
 		LegoS32 bitmapW = static_cast<LegoS32>(bmpFile.GetWidth());
 		LegoS32 bitmapH = static_cast<LegoS32>(bmpFile.GetHeight());
-		g_loadingTickScale = 1;
+		g_loadingImageScale = 1;
 		if (bitmapW > 0 && bitmapH > 0 && bitmapW <= targetW && bitmapH <= targetH) {
 			LegoS32 scale = targetW / bitmapW;
 			if (targetH / bitmapH < scale) {
@@ -185,7 +185,7 @@ void LoadingScreen::Initialize(
 			}
 			LegoS32 imageW = scale * bitmapW;
 			LegoS32 imageH = scale * bitmapH;
-			g_loadingTickScale = scale > 1 ? scale : 1;
+			g_loadingImageScale = scale > 1 ? scale : 1;
 			if (imageW < targetW || imageH < targetH) {
 				LegoFloat scaleX = static_cast<LegoFloat>(imageW) / renderTargetWidth;
 				LegoFloat scaleY = static_cast<LegoFloat>(imageH) / renderTargetHeight;
@@ -209,7 +209,7 @@ void LoadingScreen::Initialize(
 	LegoS32 textWidth;
 	LegoS32 textHeight;
 	p_font->MeasureString(&m_text, &textWidth, &textHeight);
-	m_textX = (static_cast<LegoU32>(static_cast<LegoS32>(renderTargetWidth)) - textWidth) >> 1;
+	m_textX = (static_cast<LegoU32>(static_cast<LegoS32>(renderTargetWidth)) - textWidth * g_loadingImageScale) >> 1;
 
 	m_images = m_golExport->CreateImageList();
 	m_images->LoadImageDefinitions(m_renderer, g_loadScreenName, p_binary);
@@ -233,12 +233,13 @@ void LoadingScreen::SetProgress(LegoFloat p_progress)
 // FUNCTION: LEGORACERS 0x0042f7a0
 void LoadingScreen::Draw()
 {
-	m_renderer->DrawString(&m_text, m_font, m_textX, 25, 1.0f, 1.0f, NULL, 0);
+	LegoFloat textScale = static_cast<LegoFloat>(g_loadingImageScale); // [library:2d]
+	m_renderer->DrawString(&m_text, m_font, m_textX, 25 * g_loadingImageScale, textScale, textScale, NULL, 0);
 
 	LegoU32 count = static_cast<LegoU32>(static_cast<LegoFloat>(m_dotCount) * m_progress);
 	for (LegoU32 i = 0; i < count; i++) {
 		Rect destRect;
-		LegoS32 half = 8 * g_loadingTickScale; // [library:2d]
+		LegoS32 half = 8 * g_loadingImageScale; // [library:2d]
 		destRect.m_top = m_dotPositions[i * 2 + 1] - half;
 		destRect.m_bottom = m_dotPositions[i * 2 + 1] + half;
 		destRect.m_left = m_dotPositions[i * 2] - half;

@@ -29,6 +29,7 @@
 #include "render/gold3drenderdevice.h"
 #include "render/goldrawstate.h"
 
+#include <miniwin/miniwinapp.h>
 #include <string.h>
 
 DECOMP_SIZE_ASSERT(MenuScreen, 0x290)
@@ -140,6 +141,14 @@ LegoBool32 MenuScreen::CreateRootIcon()
 	createParams.m_soundGroupBinding = m_soundGroupBinding;
 	createParams.m_rect.m_right = drawState->m_width;
 	createParams.m_rect.m_bottom = drawState->m_height;
+	// [library:2d]
+	{
+		int canvasW = createParams.m_rect.m_right;
+		int canvasH = createParams.m_rect.m_bottom;
+		MiniwinGet2DCanvas(canvasW, canvasH, &canvasW, &canvasH);
+		createParams.m_rect.m_right = canvasW;
+		createParams.m_rect.m_bottom = canvasH;
+	}
 	createParams.m_eventHandler = this;
 
 	if (m_rootIcon.Create(&createParams, &g_rootIconState)) {
