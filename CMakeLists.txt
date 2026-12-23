@@ -142,9 +142,9 @@ file(GLOB_RECURSE COMMON_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/common/s
 file(GLOB_RECURSE GOLDP_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/GolDP/src/*.cpp")
 file(GLOB_RECURSE LEGORACERS_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/LEGORacers/src/*.cpp")
 
-# The software rasterizer is hand-written x86 assembly and largely unimplemented in the
-# decompilation; the port is hardware-accelerated only (for now) and never advertises a
-# software device.
+# The software rasterizer is hand-written x86 assembly, and the decompilation has only empty
+# stubs for it on compilers other than MSVC 6.0; the port is hardware-accelerated only (for
+# now) and never advertises a software device.
 list(REMOVE_ITEM GOLDP_SOURCES
   "${CMAKE_SOURCE_DIR}/GolDP/src/render/golrasterizers1.cpp"
   "${CMAKE_SOURCE_DIR}/GolDP/src/render/golrasterizers2.cpp"
