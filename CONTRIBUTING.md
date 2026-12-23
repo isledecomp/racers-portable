@@ -10,20 +10,19 @@ This repository has achieving platform independence as its primary goal. Any cha
 
 ## Decompilation Project Foundation
 
-The [decompilation project](https://github.com/foxtacles/racers) serves as the foundation for this initiative. Improvements and changes to the decompilation project will be continually merged into our codebase. Therefore, please limit modifications to the code's structure/layout to the absolute minimum to facilitate easier merging.
+The [decompilation project](https://github.com/isledecomp/racers) serves as the foundation for this initiative. Improvements and changes to the decompilation project will be continually merged into our codebase. Therefore, please limit modifications to the code's structure/layout to the absolute minimum to facilitate easier merging.
 
 Please also consider contributing improvements to function and variable names directly to the decompilation project. The goal is to maintain the decompilation project as the "source of truth" for all knowledge about the game.
 
-See [docs/PORTING.md](/docs/PORTING.md) for the porting architecture and the complete inventory of decompiled files this project modifies.
+See the ground rules in [CLAUDE.md](/CLAUDE.md) for how the port is structured and which decompiled files it modifies.
 
 ## Overview
 
-* [`3rdparty`](/3rdparty): Contains code obtained from third parties. As these are unaltered files, our style guide (see below) does not apply.
-* [`LEGORacers`](/LEGORacers): Source code based on the decompiled `LEGORacers.exe` — the game's logic, menus, audio, input and application shell.
+* [`3rdparty`](/3rdparty): Contains code obtained from third parties, including the Indeo 5 video decoder. As these are unaltered files, our style guide (see below) does not apply.
+* [`LEGORacers`](/LEGORacers): Source code based on the decompiled `LEGORacers.exe` — the game's logic, menus, audio, input, video playback and application shell.
 * [`GolDP`](/GolDP): Source code based on the decompiled `GolDP.dll` — the game's DirectDraw/Direct3D renderer backend ("Gol" engine).
 * [`common`](/common): Decompiled engine code shared between `LEGORacers.exe` and `GolDP.dll` (compiled into both).
 * [`miniwin`](/miniwin): Re-implementations of the Windows/DirectX APIs the game uses, built on SDL3 and miniaudio.
-* [`video`](/video): Self-contained AVI demuxer and Indeo 5 video decoder (replaces DirectShow).
 * [`tools`](/tools): A set of tools aiding in the modernization effort.
 * [`util`](/util): Utility headers shared with the decompilation project.
 

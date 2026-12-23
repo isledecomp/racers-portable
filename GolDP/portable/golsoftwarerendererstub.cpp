@@ -1,5 +1,5 @@
 // [library:3d] Link stubs for the software rasterizer, which is excluded from portable
-// builds (hand-written x86 assembly and largely unimplemented in the decompilation).
+// builds (hand-written x86 assembly that the decompilation only builds with MSVC 6.0).
 // GolD3DRenderDevice embeds a GolSoftwareRenderer, so its constructor/destructor must
 // exist and be harmless; the rendering entry points are unreachable because miniwin
 // never advertises a software 3D device.
